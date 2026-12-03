@@ -220,13 +220,12 @@ export const TopNavbar: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowAuth(true)}
-              disabled={!teamConfigured}
               title={
                 teamConfigured
                   ? 'Sign in to sync this project with your team (local projects are kept)'
-                  : 'Team cloud is not configured in this build — Local Mode only'
+                  : 'Team cloud is not configured — click to see the exact missing environment variables'
               }
-              className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-ide-surface hover:bg-ide-hover text-cyan-300 border border-cyan-500/30 text-[11px] font-semibold disabled:opacity-40 disabled:hover:bg-ide-surface"
+              className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-ide-surface hover:bg-ide-hover text-cyan-300 border border-cyan-500/30 text-[11px] font-semibold"
             >
               <LogIn className="w-3.5 h-3.5" />
               <span className="hidden lg:inline">Sign In / Team Sync</span>

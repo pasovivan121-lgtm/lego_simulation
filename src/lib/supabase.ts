@@ -11,9 +11,28 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim();
 const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim();
 
-export const isSupabaseConfigured = Boolean(
-  url && anonKey && /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)
-);
+/**
+ * Human-readable reason the browser client cannot exist, or null when it can.
+ * The auth modal shows this verbatim so a missing key never looks like a
+ * dead button.
+ */
+export const supabaseConfigProblem: string | null = (() => {
+  const missing: string[] = [];
+  if (!url) missing.push('VITE_SUPABASE_URL');
+  if (!anonKey) missing.push('VITE_SUPABASE_ANON_KEY');
+  if (missing.length > 0) {
+    return `Missing ${missing.join(' / ')} in the environment. Paste the value into .env (that variable is empty right now) and restart the dev server.`;
+  }
+  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url!)) {
+    return `VITE_SUPABASE_URL is not a Supabase project URL (expected https://<project-ref>.supabase.co, got "${url}").`;
+  }
+  if (!anonKey!.startsWith('eyJ') && !anonKey!.startsWith('sb_publishable_')) {
+    return 'VITE_SUPABASE_ANON_KEY does not look like a Supabase anon/publishable key (expected a JWT starting with "eyJ").';
+  }
+  return null;
+})();
+
+export const isSupabaseConfigured = supabaseConfigProblem === null;
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(url!, anonKey!, {

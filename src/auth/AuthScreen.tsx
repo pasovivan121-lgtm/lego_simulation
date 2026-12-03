@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Bot, KeyRound, Loader2, Lock, Mail, ShieldCheck, User, X } from 'lucide-react';
 import { useTeamStore } from './useTeamStore';
-import { validatePassword } from '../lib/supabase';
+import { supabaseConfigProblem, validatePassword } from '../lib/supabase';
 
 type Mode = 'signin' | 'signup' | 'reset';
 
@@ -60,7 +60,11 @@ export const AuthScreen: React.FC = () => {
     clearAuthMessages();
 
     if (!configured) {
-      setLocalError('Team cloud is not configured in this build — everything stays on this PC.');
+      const reason =
+        supabaseConfigProblem ??
+        'Team cloud is not configured in this build — everything stays on this PC.';
+      console.error('[auth] submit blocked:', reason);
+      setLocalError(reason);
       return;
     }
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
@@ -93,11 +97,11 @@ export const AuthScreen: React.FC = () => {
     await signIn(email, password);
   };
 
-  const message = localError ?? error;
+  const message = localError ?? error ?? supabaseConfigProblem;
 
   return (
-    <div className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-2xl bg-ide-panel border border-ide-border shadow-2xl overflow-hidden max-h-[92vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 pointer-events-auto bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-2xl bg-ide-panel border border-ide-border shadow-2xl overflow-hidden max-h-[92vh] overflow-y-auto pointer-events-auto relative z-50">
         <div className="px-6 pt-6 pb-4 border-b border-ide-border flex items-start justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-slate-950 font-black text-lg">
@@ -123,12 +127,15 @@ export const AuthScreen: React.FC = () => {
         </div>
 
         {!configured ? (
-          <div className="mx-5 mt-4 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 leading-relaxed">
-            Team cloud is not configured in this build. BrickSim runs fully offline — add
-            <span className="font-mono"> VITE_SUPABASE_URL </span>
-            and
-            <span className="font-mono"> VITE_SUPABASE_ANON_KEY </span>
-            to enable sign-in.
+          <div className="mx-5 mt-4 p-2.5 rounded-lg bg-red-950/60 border border-red-500/50 text-[11px] text-red-200 leading-relaxed">
+            <div className="font-bold">Sign-in is unavailable in this build:</div>
+            <div className="mt-0.5">
+              {supabaseConfigProblem ??
+                'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env.'}
+            </div>
+            <div className="mt-1 text-red-300/80">
+              You can still use Local Mode — projects stay on this computer.
+            </div>
           </div>
         ) : null}
 
@@ -239,7 +246,10 @@ export const AuthScreen: React.FC = () => {
           ) : null}
 
           {message ? (
-            <div className="p-2 rounded-lg bg-red-950/50 border border-red-500/40 text-[11px] text-red-300">
+            <div
+              role="alert"
+              className="p-2 rounded-lg bg-red-950/50 border border-red-500/40 text-[11px] text-red-300 whitespace-pre-line break-words"
+            >
               {message}
             </div>
           ) : null}
@@ -252,7 +262,8 @@ export const AuthScreen: React.FC = () => {
 
           <button
             type="submit"
-            disabled={loading || !configured}
+            disabled={loading}
+            title={configured ? undefined : 'Supabase keys missing — click to see the exact reason'}
             className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-bold text-sm"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}

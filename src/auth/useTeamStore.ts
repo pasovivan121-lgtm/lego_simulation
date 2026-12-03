@@ -4,6 +4,7 @@ import {
   friendlyAuthError,
   isSupabaseConfigured,
   supabase,
+  supabaseConfigProblem,
   validatePassword,
   type Profile,
   type Team,
@@ -158,22 +159,41 @@ export const useTeamStore = create<TeamStoreState>((set, get) => ({
   },
 
   signIn: async (email, password) => {
-    if (!supabase) return false;
+    if (!supabase) {
+      console.error('[auth] signIn blocked: Supabase client is not configured.', supabaseConfigProblem);
+      set({ authError: supabaseConfigProblem ?? 'Supabase is not configured in this build.' });
+      return false;
+    }
     set({ authLoading: true, authError: null, authNotice: null });
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
     set({ authLoading: false });
     if (error) {
-      set({ authError: friendlyAuthError(error.message) });
+      console.error('[auth] signIn failed:', error.message, error);
+      set({ authError: `Sign-in failed: ${error.message}` });
+      return false;
+    }
+    if (!data.session) {
+      console.error('[auth] signIn returned no session and no error.');
+      set({ authError: 'Sign-in returned no session. Your email may not be confirmed.' });
       return false;
     }
     return true;
   },
 
   signUp: async (email, password, displayName) => {
-    if (!supabase) return false;
+    if (!supabase) {
+      console.error('[auth] signUp blocked: Supabase client is not configured.', supabaseConfigProblem);
+      set({ authError: supabaseConfigProblem ?? 'Supabase is not configured in this build.' });
+      return false;
+    }
     const check = validatePassword(password);
     if (!check.ok) {
-      set({ authError: `Password needs ${check.errors.join(', ')}.` });
+      const msg = `Password needs ${check.errors.join(', ')}.`;
+      console.error('[auth] signUp blocked:', msg);
+      set({ authError: msg });
       return false;
     }
     set({ authLoading: true, authError: null, authNotice: null });
@@ -184,7 +204,8 @@ export const useTeamStore = create<TeamStoreState>((set, get) => ({
     });
     set({ authLoading: false });
     if (error) {
-      set({ authError: friendlyAuthError(error.message) });
+      console.error('[auth] signUp failed:', error.message, error);
+      set({ authError: `Sign-up failed: ${error.message}` });
       return false;
     }
     if (!data.session) {
@@ -216,14 +237,19 @@ export const useTeamStore = create<TeamStoreState>((set, get) => ({
   },
 
   resetPassword: async (email) => {
-    if (!supabase) return false;
+    if (!supabase) {
+      console.error('[auth] resetPassword blocked: Supabase client is not configured.', supabaseConfigProblem);
+      set({ authError: supabaseConfigProblem ?? 'Supabase is not configured in this build.' });
+      return false;
+    }
     set({ authLoading: true, authError: null, authNotice: null });
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: `${window.location.origin}/?reset=1`,
     });
     set({ authLoading: false });
     if (error) {
-      set({ authError: friendlyAuthError(error.message) });
+      console.error('[auth] resetPassword failed:', error.message, error);
+      set({ authError: `Reset failed: ${error.message}` });
       return false;
     }
     set({ authNotice: 'Password reset link sent — check your inbox.' });
