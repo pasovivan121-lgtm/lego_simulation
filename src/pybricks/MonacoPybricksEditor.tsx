@@ -48,9 +48,9 @@ const PYBRICKS_COMPLETIONS = [
     documentation: 'Optical mat sensor providing reflection(), color(), rgb(), and hsv().',
   },
   {
-    label: 'UltrasonicSensor(Port.D)',
-    insertText: 'UltrasonicSensor(Port.${1:D})',
-    detail: 'pybricks.pupdevices.UltrasonicSensor',
+    label: 'ColorSensor(Port.E)',
+    insertText: 'ColorSensor(Port.${1:E})',
+    detail: 'pybricks.pupdevices.ColorSensor — the only external sensor',
     documentation: '3D raycast distance sensor returning distance in millimeters (0–2000 mm).',
   },
   {

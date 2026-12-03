@@ -835,8 +835,6 @@ const SceneContent: React.FC<SceneContentProps> = ({ project }) => {
           const isRightWheel =
             (part.catalogId === 'wheel-56mm' || part.catalogId === 'wheel-88mm') &&
             part.positionMm[0] >= 0;
-          const isFork = part.catalogId === 'fork-arm';
-
           if (isLeftWheel) {
             return (
               <group key={part.id} position={[px, py, pz]} rotation={[rx, ry, rz]}>
@@ -855,11 +853,6 @@ const SceneContent: React.FC<SceneContentProps> = ({ project }) => {
                 </group>
               </group>
             );
-          }
-
-          if (isFork) {
-            // The lifting fork is a modular attachment now, drawn by AttachmentMesh.
-            return null;
           }
 
           return (

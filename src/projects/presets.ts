@@ -89,16 +89,141 @@ export function createDefaultSpikeRobot(
 ): RobotBuild {
   // Robot local space: +X = Right, +Y = Up from mat, -Z = Forward, +Z = Rear
   const parts: RobotPartInstance[] = [
+    // ---------- RIGID TECHNIC CHASSIS (8 mm pitch: 15M rails, 9M cross beams) ----------
     {
-      id: 'part-frame-base',
-      catalogId: 'frame-7x11',
-      name: 'Main Chassis Frame 7×11M',
-      positionMm: [0, 20, 0],
+      id: 'part-rail-left',
+      catalogId: 'beam-15m',
+      name: 'Left 15M Chassis Rail',
+      positionMm: [-32, 24, -4],
       rotationDeg: [0, 0, 0],
-      color: '#009fb7',
-      massGrams: 24,
+      color: '#ef4444',
+      massGrams: 10.4,
       role: 'none',
     },
+    {
+      id: 'part-rail-right',
+      catalogId: 'beam-15m',
+      name: 'Right 15M Chassis Rail',
+      positionMm: [32, 24, -4],
+      rotationDeg: [0, 0, 0],
+      color: '#ef4444',
+      massGrams: 10.4,
+      role: 'none',
+    },
+    {
+      id: 'part-cross-front',
+      catalogId: 'beam-9m',
+      name: 'Front 9M Cross Beam',
+      positionMm: [0, 24, -58],
+      rotationDeg: [0, 90, 0],
+      color: '#f97316',
+      massGrams: 6,
+      role: 'none',
+    },
+    {
+      id: 'part-cross-rear',
+      catalogId: 'beam-9m',
+      name: 'Rear 9M Cross Beam',
+      positionMm: [0, 24, 48],
+      rotationDeg: [0, 90, 0],
+      color: '#f97316',
+      massGrams: 6,
+      role: 'none',
+    },
+    {
+      id: 'part-frame-core',
+      catalogId: 'frame-7x11',
+      name: '7×11 Technic Frame (Rigid Core)',
+      positionMm: [0, 20, -6],
+      rotationDeg: [0, 0, 0],
+      color: '#06b6d4',
+      massGrams: 19,
+      role: 'none',
+    },
+    {
+      id: 'part-brace-left',
+      catalogId: 'beam-l-3x5',
+      name: 'Left L 3×5 Corner Brace',
+      positionMm: [-32, 14, -58],
+      rotationDeg: [0, 0, 0],
+      color: '#f59e0b',
+      massGrams: 4.4,
+      role: 'none',
+    },
+    {
+      id: 'part-brace-right',
+      catalogId: 'beam-l-3x5',
+      name: 'Right L 3×5 Corner Brace',
+      positionMm: [32, 14, -58],
+      rotationDeg: [0, 180, 0],
+      color: '#f59e0b',
+      massGrams: 4.4,
+      role: 'none',
+    },
+
+    // ---------- PINS THAT HOLD THE FRAME TOGETHER ----------
+    {
+      id: 'part-pin-fl',
+      catalogId: 'pin-3l-blue',
+      name: 'Blue 3L Pin (Front Left)',
+      positionMm: [-36, 24, -50],
+      rotationDeg: [0, 0, 90],
+      color: '#2563eb',
+      massGrams: 0.7,
+      role: 'none',
+    },
+    {
+      id: 'part-pin-fr',
+      catalogId: 'pin-3l-blue',
+      name: 'Blue 3L Pin (Front Right)',
+      positionMm: [36, 24, -50],
+      rotationDeg: [0, 0, 90],
+      color: '#2563eb',
+      massGrams: 0.7,
+      role: 'none',
+    },
+    {
+      id: 'part-pin-rl',
+      catalogId: 'pin-3l-blue',
+      name: 'Blue 3L Pin (Rear Left)',
+      positionMm: [-36, 24, 40],
+      rotationDeg: [0, 0, 90],
+      color: '#2563eb',
+      massGrams: 0.7,
+      role: 'none',
+    },
+    {
+      id: 'part-pin-rr',
+      catalogId: 'pin-3l-blue',
+      name: 'Blue 3L Pin (Rear Right)',
+      positionMm: [36, 24, 40],
+      rotationDeg: [0, 0, 90],
+      color: '#2563eb',
+      massGrams: 0.7,
+      role: 'none',
+    },
+    {
+      id: 'part-pin-hub-1',
+      catalogId: 'pin-2m',
+      name: 'Black Friction Pin (Hub Front)',
+      positionMm: [-16, 20, -34],
+      rotationDeg: [0, 0, 0],
+      color: '#18181b',
+      massGrams: 0.5,
+      role: 'none',
+    },
+    {
+      id: 'part-pin-hub-2',
+      catalogId: 'pin-2m',
+      name: 'Black Friction Pin (Hub Rear)',
+      positionMm: [16, 20, -34],
+      rotationDeg: [0, 0, 0],
+      color: '#18181b',
+      massGrams: 0.5,
+      role: 'none',
+    },
+
+    // ---------- SPIKE PRIME ELECTRONICS ----------
     {
       id: 'part-hub',
       catalogId: 'prime-hub',
@@ -113,7 +238,7 @@ export function createDefaultSpikeRobot(
       id: 'part-motor-left',
       catalogId: 'medium-motor',
       name: 'Left Angular Drive Motor (Port A)',
-      positionMm: [-32, 28, 0],
+      positionMm: [-20, 28, 0],
       rotationDeg: [0, 0, 0],
       color: '#009fb7',
       massGrams: 76,
@@ -125,7 +250,7 @@ export function createDefaultSpikeRobot(
       id: 'part-motor-right',
       catalogId: 'medium-motor',
       name: 'Right Angular Drive Motor (Port B)',
-      positionMm: [32, 28, 0],
+      positionMm: [20, 28, 0],
       rotationDeg: [0, 0, 0],
       color: '#009fb7',
       massGrams: 76,
@@ -134,39 +259,9 @@ export function createDefaultSpikeRobot(
       role: 'right-drive',
     },
     {
-      id: 'part-wheel-left',
-      catalogId: 'wheel-56mm',
-      name: 'Left Spoked Wheel 56mm',
-      positionMm: [-60, 28, 0],
-      rotationDeg: [0, 0, 0],
-      color: '#18181b',
-      massGrams: 24,
-      role: 'none',
-    },
-    {
-      id: 'part-wheel-right',
-      catalogId: 'wheel-56mm',
-      name: 'Right Spoked Wheel 56mm',
-      positionMm: [60, 28, 0],
-      rotationDeg: [0, 0, 0],
-      color: '#18181b',
-      massGrams: 24,
-      role: 'none',
-    },
-    {
-      id: 'part-caster-rear',
-      catalogId: 'caster-ball',
-      name: 'Rear Steel Caster Pivot',
-      positionMm: [0, 12, 48],
-      rotationDeg: [0, 0, 0],
-      color: '#009fb7',
-      massGrams: 35,
-      role: 'none',
-    },
-    {
-      id: 'part-motor-front-att',
+      id: 'part-motor-fork',
       catalogId: 'large-motor',
-      name: 'Front Forklift Motor (Port C)',
+      name: 'Front Attachment Motor (Port C)',
       positionMm: [0, 32, -40],
       rotationDeg: [0, 0, 0],
       color: '#009fb7',
@@ -176,32 +271,22 @@ export function createDefaultSpikeRobot(
       role: 'attachment-motor',
     },
     {
-      id: 'part-motor-aux-att',
+      id: 'part-motor-aux',
       catalogId: 'medium-motor',
-      name: 'Top Mechanism Motor (Port D)',
-      positionMm: [0, 72, -32],
+      name: 'Auxiliary Mechanism Motor (Port D)',
+      positionMm: [0, 70, 0],
       rotationDeg: [0, 0, 0],
-      color: '#d946ef',
+      color: '#009fb7',
       massGrams: 76,
       port: 'D',
       direction: 'CLOCKWISE',
       role: 'attachment-motor',
     },
     {
-      id: 'part-fork-arm',
-      catalogId: 'fork-arm',
-      name: 'Motorized Attachment Fork',
-      positionMm: [0, 16, -88],
-      rotationDeg: [0, 0, 0],
-      color: '#f59e0b',
-      massGrams: 34,
-      role: 'none',
-    },
-    {
       id: 'part-color-left',
       catalogId: 'color-sensor',
       name: 'Left Front Color Sensor (Port E)',
-      positionMm: [-24, 16, -56],
+      positionMm: [-24, 16, -62],
       rotationDeg: [0, 0, 0],
       color: '#f8fafc',
       massGrams: 22,
@@ -212,41 +297,133 @@ export function createDefaultSpikeRobot(
       id: 'part-color-right',
       catalogId: 'color-sensor',
       name: 'Right Front Color Sensor (Port F)',
-      positionMm: [24, 16, -56],
+      positionMm: [24, 16, -62],
       rotationDeg: [0, 0, 0],
       color: '#f8fafc',
       massGrams: 22,
       port: 'F',
       role: 'color-sensor',
     },
+
+    // ---------- DRIVETRAIN: WHEELS, AXLES, BUSHINGS, GEAR PAIR ----------
     {
-      id: 'part-ultrasonic',
-      catalogId: 'ultrasonic-sensor',
-      name: 'Ultrasonic Distance Sensor',
-      positionMm: [0, 56, -64],
+      id: 'part-wheel-left',
+      catalogId: 'wheel-56mm',
+      name: 'Left SPIKE Wheel 56×28',
+      positionMm: [-64, 28, 0],
       rotationDeg: [0, 0, 0],
-      color: '#f8fafc',
-      massGrams: 28,
-      role: 'distance-sensor',
-    },
-    {
-      id: 'part-rail-left',
-      catalogId: 'beam-15m',
-      name: 'Left Technic Rail 15M',
-      positionMm: [-72, 24, -8],
-      rotationDeg: [0, 0, 0],
-      color: '#facc15',
-      massGrams: 10.5,
+      color: '#18181b',
+      massGrams: 26,
       role: 'none',
     },
     {
-      id: 'part-rail-right',
-      catalogId: 'beam-15m',
-      name: 'Right Technic Rail 15M',
-      positionMm: [72, 24, -8],
+      id: 'part-wheel-right',
+      catalogId: 'wheel-56mm',
+      name: 'Right SPIKE Wheel 56×28',
+      positionMm: [64, 28, 0],
       rotationDeg: [0, 0, 0],
-      color: '#facc15',
-      massGrams: 10.5,
+      color: '#18181b',
+      massGrams: 26,
+      role: 'none',
+    },
+    {
+      id: 'part-axle-left',
+      catalogId: 'axle-6m',
+      name: 'Left Wheel Cross Axle 6L',
+      positionMm: [-42, 28, 0],
+      rotationDeg: [0, 0, 90],
+      color: '#dc2626',
+      massGrams: 2.1,
+      role: 'none',
+    },
+    {
+      id: 'part-axle-right',
+      catalogId: 'axle-6m',
+      name: 'Right Wheel Cross Axle 6L',
+      positionMm: [42, 28, 0],
+      rotationDeg: [0, 0, 90],
+      color: '#dc2626',
+      massGrams: 2.1,
+      role: 'none',
+    },
+    {
+      id: 'part-bush-left',
+      catalogId: 'bushing-full',
+      name: 'Left Axle Bushing',
+      positionMm: [-53, 28, 0],
+      rotationDeg: [0, 0, 90],
+      color: '#a1a1aa',
+      massGrams: 0.4,
+      role: 'none',
+    },
+    {
+      id: 'part-bush-right',
+      catalogId: 'bushing-full',
+      name: 'Right Axle Bushing',
+      positionMm: [53, 28, 0],
+      rotationDeg: [0, 0, 90],
+      color: '#a1a1aa',
+      massGrams: 0.4,
+      role: 'none',
+    },
+    {
+      id: 'part-gear-12t',
+      catalogId: 'gear-12t',
+      name: '12T Bevel Gear (Fork Drive)',
+      positionMm: [-16, 32, -58],
+      rotationDeg: [0, 0, 90],
+      color: '#d4d4d8',
+      massGrams: 2.4,
+      role: 'none',
+    },
+    {
+      id: 'part-gear-20t',
+      catalogId: 'gear-20t',
+      name: '20T Bevel Gear (Meshes 12T)',
+      positionMm: [-16, 32, -38],
+      rotationDeg: [0, 0, 90],
+      color: '#d4d4d8',
+      massGrams: 4.6,
+      role: 'none',
+    },
+    {
+      id: 'part-axle-gear-1',
+      catalogId: 'axle-4m',
+      name: 'Fork Drive Cross Axle 4L',
+      positionMm: [-16, 32, -58],
+      rotationDeg: [0, 0, 90],
+      color: '#18181b',
+      massGrams: 1.5,
+      role: 'none',
+    },
+    {
+      id: 'part-axle-gear-2',
+      catalogId: 'axle-4m',
+      name: 'Lift Cross Axle 4L',
+      positionMm: [-16, 32, -38],
+      rotationDeg: [0, 0, 90],
+      color: '#18181b',
+      massGrams: 1.5,
+      role: 'none',
+    },
+    {
+      id: 'part-caster-rear',
+      catalogId: 'caster-ball',
+      name: 'Rear Ball Caster',
+      positionMm: [0, 12, 60],
+      rotationDeg: [0, 0, 0],
+      color: '#009fb7',
+      massGrams: 32,
+      role: 'none',
+    },
+    {
+      id: 'part-bumper-front',
+      catalogId: 'beam-9m',
+      name: 'Front 9M Bumper Beam',
+      positionMm: [0, 12, -70],
+      rotationDeg: [0, 90, 0],
+      color: '#f97316',
+      massGrams: 6,
       role: 'none',
     },
   ];
@@ -263,10 +440,10 @@ export function createDefaultSpikeRobot(
 
 export function createStarterScripts(isFll = false): PythonScriptFile[] {
   const now = Date.now();
-  const mainCode = isFll
-    ? `from pybricks.hubs import PrimeHub
+
+  const header = `from pybricks.hubs import PrimeHub
 from pybricks.pupdevices import Motor, ColorSensor
-from pybricks.parameters import Port, Direction, Color, Stop
+from pybricks.parameters import Port, Direction, Color
 from pybricks.robotics import DriveBase
 from pybricks.tools import wait
 
@@ -274,157 +451,211 @@ hub = PrimeHub()
 left_motor = Motor(Port.A, Direction.COUNTERCLOCKWISE)
 right_motor = Motor(Port.B, Direction.CLOCKWISE)
 fork_motor = Motor(Port.C)
-left_sensor = ColorSensor(Port.E)
-right_sensor = ColorSensor(Port.F)
+aux_motor = Motor(Port.D)
+left_cs = ColorSensor(Port.E)
+right_cs = ColorSensor(Port.F)
 
-robot = DriveBase(left_motor, right_motor, wheel_diameter=56, axle_track=120)
-robot.settings(straight_speed=320, straight_acceleration=600, turn_rate=180, turn_acceleration=500)
+robot = DriveBase(left_motor, right_motor, wheel_diameter=56, axle_track=128)
+robot.settings(straight_speed=300, straight_acceleration=600, turn_rate=170, turn_acceleration=480)
+
+# Odometry + gyro is the ONLY navigation source. No distance sensors exist on
+# this robot: heading comes from hub.imu, position from the DriveBase encoders.
 robot.use_gyro(True)
 
+BLACK = 16
+EDGE = 45
+WHITE = 85
+
+
+def both_on_black(slack=6):
+    return left_cs.reflection() <= BLACK + slack and right_cs.reflection() <= BLACK + slack
+
+
+def square_on_line(speed=150, limit=260):
+    """Drive until both colour sensors sit on the black line: the robot is square."""
+    for _ in range(limit):
+        if both_on_black():
+            break
+        l = left_cs.reflection()
+        r = right_cs.reflection()
+        robot.drive(speed, (l - r) * 1.1)
+        wait(10)
+    robot.stop()
+
+
+def follow_line(cycles, speed=180, kp=1.5, kd=0.55, target=EDGE):
+    """Dual-sensor PID line follower: error is left minus right reflection."""
+    last = 0.0
+    for _ in range(cycles):
+        error = left_cs.reflection() - right_cs.reflection()
+        derivative = error - last
+        last = error
+        robot.drive(speed, kp * error + kd * derivative)
+        wait(10)
+    robot.stop()
+
+
+def drive_until_color(color, speed=170, limit=320):
+    """Straight run that stops the moment both sensors see the target colour."""
+    for _ in range(limit):
+        if left_cs.color() == color and right_cs.color() == color:
+            break
+        robot.drive(speed, 0)
+        wait(10)
+    robot.stop()
+
+
+print("Sensors: ColorSensor E/F + hub IMU gyro only")
+`;
+
+  const run1 = `${header}
+# ============================================================
+# RUN 1 - Humanitarian Aid cubes and the SAP container
+# ============================================================
+${isFll ? '# FLL BIOGLOW table (2362 x 1143 mm)' : '# Robotics for Bulgaria 2026/2027 (1400 x 700 mm)'}
 hub.light.on(Color.CYAN)
 hub.speaker.beep(660, 120)
-print("Starting FLL BIOGLOW Run 1...")
 
-fork_motor.run_target(400, 0)
-robot.straight(440)
-robot.turn(-90)
-robot.straight(620)
+# Line-square against the black border of the START arc, then reset odometry
+square_on_line()
+robot.straight(40)
 
+# Leg 1: PID along the line toward the aid cubes
+follow_line(55)
+robot.turn(-8)
+
+# Leg 2: approach the SAP container, fork lowered to scoop height
+fork_motor.run_target(420, 12)
+robot.straight(240)
+
+# Leg 3: lift the cube into the cup
 fork_motor.run_angle(500, 55)
-robot.turn(90)
-robot.straight(520)
+wait(120)
+robot.straight(120)
+fork_motor.run_angle(480, -40)
 
-fork_motor.run_angle(500, -55)
-hub.light.on(Color.GREEN)
-hub.speaker.beep(880, 200)
-wait(200)
-
-robot.straight(-280)
-robot.stop()
-print("Run 1 Complete! Final Heading:", round(hub.imu.heading(), 1), "deg")
-`
-    : `from pybricks.hubs import PrimeHub
-from pybricks.pupdevices import Motor, ColorSensor
-from pybricks.parameters import Port, Direction, Color, Stop
-from pybricks.robotics import DriveBase
-from pybricks.tools import wait
-
-# Robotics for Bulgaria 2026/2027 — Run 1: Humanitarian Aid & Maca Rescue
-hub = PrimeHub()
-left_motor = Motor(Port.A, Direction.COUNTERCLOCKWISE)
-right_motor = Motor(Port.B, Direction.CLOCKWISE)
-fork_motor = Motor(Port.C)
-left_sensor = ColorSensor(Port.E)
-right_sensor = ColorSensor(Port.F)
-
-robot = DriveBase(left_motor, right_motor, wheel_diameter=56, axle_track=120)
-robot.settings(straight_speed=270, straight_acceleration=520, turn_rate=150, turn_acceleration=420)
-robot.use_gyro(True)
-
-hub.light.on(Color.CYAN)
-hub.speaker.beep(660, 100)
-print("Launching from START -> Zone 5 Humanitarian Container & Zone 3 Tree...")
-
-# 1. Exit black START arc onto the competition field toward Zone 5 SAP Cup
-fork_motor.run_target(450, 15)
-robot.straight(490)
-print("Left sensor reflection:", left_sensor.reflection(), "% | Color:", left_sensor.color())
-
-# 2. Turn Northeast toward Zone 3 (The Tree & Maca at X=910, Z=430)
-robot.turn(-32)
-fork_motor.run_target(500, 55)
-robot.straight(310)
-
-# 3. Gently stop 45-55mm in front of The Tree (+10 pts end-of-match proximity!)
-hub.light.on(Color.GREEN)
-hub.speaker.beep(880, 180)
-robot.stop()
-print("Parked cleanly near Tree! Heading:", round(hub.imu.heading(), 1), "deg")
-`;
-
-  const pidFollowerCode = `from pybricks.hubs import PrimeHub
-from pybricks.pupdevices import Motor, ColorSensor
-from pybricks.parameters import Port, Direction, Color
-from pybricks.robotics import DriveBase
-from pybricks.tools import wait, StopWatch
-
-# Official Mat Optical PID Line Follower
-hub = PrimeHub()
-left_motor = Motor(Port.A, Direction.COUNTERCLOCKWISE)
-right_motor = Motor(Port.B, Direction.CLOCKWISE)
-line_sensor = ColorSensor(Port.E)
-right_sensor = ColorSensor(Port.F)
-
-robot = DriveBase(left_motor, right_motor, wheel_diameter=56, axle_track=120)
-timer = StopWatch()
-
-# Drive across the black START zone white border onto the main black track
-hub.light.on(Color.YELLOW)
-robot.use_gyro(True)
-robot.straight(155)
-robot.use_gyro(False)
-
-TARGET_REFLECTION = 46.0
-KP = 1.45
-KI = 0.003
-KD = 0.52
-BASE_SPEED = 155
-
-integral = 0.0
-last_error = 0.0
-timer.reset()
-
-print("Tracking black line on /mats/robotics-bg-2026.jpg ...")
-
-while timer.time() < 6500:
-    refl = line_sensor.reflection()
-    error = refl - TARGET_REFLECTION
-    integral = max(-220.0, min(220.0, integral + error))
-    derivative = error - last_error
-    last_error = error
-
-    turn_rate = KP * error + KI * integral + KD * derivative
-    robot.drive(BASE_SPEED, turn_rate)
-    wait(10)
-
-robot.stop()
-hub.light.on(Color.GREEN)
-hub.speaker.beep(784, 160)
-print("Line follow finished! Final pos reflection:", line_sensor.reflection(), "%")
-`;
-
-  const cameraStageCode = `from pybricks.hubs import PrimeHub
-from pybricks.pupdevices import Motor
-from pybricks.parameters import Port, Direction, Color
-from pybricks.robotics import DriveBase
-from pybricks.tools import wait
-
-# Zone 9 Camera & Zone 1 Recycling Strategy Template
-hub = PrimeHub()
-left = Motor(Port.A, Direction.COUNTERCLOCKWISE)
-right = Motor(Port.B, Direction.CLOCKWISE)
-fork = Motor(Port.C)
-robot = DriveBase(left, right, wheel_diameter=56, axle_track=120)
-robot.use_gyro(True)
-
-hub.light.on(Color.MAGENTA)
-print("Navigating north toward Zone 1 Recycling Flowers...")
-robot.turn(-72)
-robot.straight(330)
-fork.run_angle(500, 45)
-wait(200)
-robot.turn(-95)
-robot.straight(135)
-fork.run_angle(500, -45)
+# Leg 4: reverse out on the line and park in the base
+robot.straight(-150)
+robot.turn(96)
+follow_line(40)
 robot.straight(-90)
 robot.stop()
-hub.speaker.beep(880, 150)
+
+hub.light.on(Color.GREEN)
+hub.speaker.beep(880, 180)
+print("Run 1 complete. Heading:", hub.imu.heading(), "deg | Left:", left_cs.reflection(), "%")
+`;
+
+  const run2 = `${header}
+# ============================================================
+# RUN 2 - Recycling flowers, sorted by colour
+# ============================================================
+hub.light.on(Color.YELLOW)
+
+# Square on the border line first so every later turn is gyro-accurate
+square_on_line()
+robot.straight(30)
+
+# Approach the three flower circles (blue / red / green, top-left of the mat)
+robot.turn(-14)
+follow_line(48)
+
+# Read the colour of the token in front of the forks
+print("Token color:", left_cs.color(), "RGB:", left_cs.rgb())
+if left_cs.color() == Color.BLUE:
+    robot.turn(18)
+elif left_cs.color() == Color.RED:
+    robot.turn(4)
+else:
+    robot.turn(-10)
+
+# Push the token into its matching recycling square
+fork_motor.run_angle(360, 20)
+robot.straight(170)
+fork_motor.run_angle(360, -20)
+robot.straight(-120)
+
+# Return to the black line and follow it home
+robot.turn(150)
+square_on_line(150)
+follow_line(35)
+robot.straight(-110)
+robot.stop()
+
+hub.light.on(Color.GREEN)
+hub.speaker.beep(784, 160)
+print("Run 2 complete. Heading:", hub.imu.heading(), "deg")
+`;
+
+  const run3 = `${header}
+# ============================================================
+# RUN 3 - Library books, alphabetically squared on the shelf
+# ============================================================
+hub.light.on(Color.MAGENTA)
+
+square_on_line()
+robot.straight(50)
+
+# Cross the mat on the line, then line-square against the library shelf edge
+follow_line(38)
+robot.turn(90)
+follow_line(30)
+square_on_line(140)
+
+# Slide the book into the shelf, then back out without disturbing it
+fork_motor.run_target(400, 0)
+robot.straight(150)
+fork_motor.run_angle(420, 35)
+wait(120)
+robot.straight(-60)
+
+# Gyro turn back onto the main line and return to base
+robot.turn(-88)
+square_on_line(150)
+follow_line(30)
+robot.straight(-120)
+robot.stop()
+
+hub.light.on(Color.GREEN)
+hub.speaker.beep(698, 170)
+print("Run 3 complete. Heading:", hub.imu.heading(), "deg | Tokens:", left_cs.color())
+`;
+
+  const run4 = `${header}
+# ============================================================
+# RUN 4 - Camera, Sharo and the New Park finish
+# ============================================================
+hub.light.on(Color.ORANGE)
+
+square_on_line()
+robot.straight(60)
+
+# Long diagonal run: PID keeps the two sensors straddling the black line
+follow_line(70, 200)
+robot.turn(-40)
+robot.straight(210)
+
+# Rotate the camera tape roll with the sweeper arm
+aux_motor.run_angle(500, 180)
+wait(120)
+aux_motor.run_angle(500, -180)
+
+# Drop into the New Park zone and stop inside the outline
+robot.turn(35)
+follow_line(26)
+robot.straight(90)
+robot.stop()
+
+hub.light.on(Color.GREEN)
+hub.speaker.beep(880, 220)
+print("Run 4 complete. Heading:", hub.imu.heading(), "deg | Right:", right_cs.reflection(), "%")
 `;
 
   return [
-    { id: 'script-main', name: 'main_mission.py', code: mainCode, updatedAt: now },
-    { id: 'script-pid', name: 'pid_line_follower.py', code: pidFollowerCode, updatedAt: now },
-    { id: 'script-recycle', name: 'recycling_run.py', code: cameraStageCode, updatedAt: now },
+    { id: 'script-run1', name: 'run1_aid.py', code: run1, updatedAt: now },
+    { id: 'script-run2', name: 'run2_recycling.py', code: run2, updatedAt: now },
+    { id: 'script-run3', name: 'run3_library.py', code: run3, updatedAt: now },
+    { id: 'script-run4', name: 'run4_park.py', code: run4, updatedAt: now },
   ];
 }
 

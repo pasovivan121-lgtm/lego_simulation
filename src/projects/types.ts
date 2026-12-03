@@ -344,8 +344,6 @@ export interface TelemetrySnapshot {
   hubLightColor: string;
   motors: Record<string, MotorTelemetry>;
   colorSensors: Record<string, ColorSensorReading>;
-  distanceSensorsMm: Record<string, number>;
-  forceSensorsPressed: Record<string, boolean>;
   score: number;
   activeRuleDescriptions: string[];
   matchTimeRemainingSec: number;

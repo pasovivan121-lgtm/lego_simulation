@@ -182,8 +182,6 @@ const DEFAULT_TELEMETRY: TelemetrySnapshot = {
   hubLightColor: '#facc15',
   motors: {},
   colorSensors: {},
-  distanceSensorsMm: { D: 1200 },
-  forceSensorsPressed: {},
   score: 0,
   activeRuleDescriptions: [],
   matchTimeRemainingSec: 120,
@@ -206,12 +204,6 @@ function migrateProject(project: CompetitionProject): CompetitionProject {
       attachments: defaultAttachments(),
       runPresets: upgraded.runPresets ?? defaultRunPresets(),
     };
-    if (upgraded.templateId === 'rfb-2026') {
-      upgraded.robots = upgraded.robots.map((r) => ({
-        ...r,
-        parts: r.parts.filter((p) => p.catalogId !== 'fork-arm'),
-      }));
-    }
   }
 
   // Layout v2: props & zones rebuilt from the printed mat outlines

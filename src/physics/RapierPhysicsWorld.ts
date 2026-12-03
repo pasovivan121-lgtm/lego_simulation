@@ -550,8 +550,7 @@ export class RapierPhysicsWorld {
     for (const part of robot.parts) {
       if (
         part.catalogId === 'wheel-56mm' ||
-        part.catalogId === 'wheel-88mm' ||
-        part.catalogId === 'fork-arm'
+        part.catalogId === 'wheel-88mm'
       ) {
         continue;
       }
@@ -1387,8 +1386,6 @@ export class RapierPhysicsWorld {
         hubLightColor: this.hubLightColor,
         motors: {},
         colorSensors: {},
-        distanceSensorsMm: { D: 1000 },
-        forceSensorsPressed: {},
         score: 0,
         activeRuleDescriptions: [],
         matchTimeRemainingSec: this.matchRemainingSec,
@@ -1409,34 +1406,22 @@ export class RapierPhysicsWorld {
       this.tableDepthMm
     );
 
+    // The only external sensors on a legal competition robot are colour sensors;
+    // heading comes from the hub's built-in IMU.
     const colorSensors: TelemetrySnapshot['colorSensors'] = {};
-    const distanceSensorsMm: Record<string, number> = {};
-    const forceSensorsPressed: Record<string, boolean> = {};
 
     for (const part of this.activeRobotBuild.parts) {
-      if (part.catalogId === 'color-sensor') {
-        const port = part.port ?? 'E';
-        const [wx, , wz] = robotLocalMmToSceneMeters(part.positionMm, pos, rot);
-        const [sxMm, , szMm] = sceneMetersToFieldMm(
-          wx,
-          0,
-          wz,
-          this.tableWidthMm,
-          this.tableDepthMm
-        );
-        colorSensors[port] = this.sampler.sampleSensor(port, sxMm, szMm, 4);
-      } else if (part.catalogId === 'ultrasonic-sensor') {
-        const port = part.port ?? 'D';
-        distanceSensorsMm[port] = this.castUltrasonicRayMm(part.positionMm, pos, rot);
-      } else if (part.catalogId === 'force-sensor') {
-        const port = part.port ?? 'F';
-        const dist = this.castUltrasonicRayMm(part.positionMm, pos, rot);
-        forceSensorsPressed[port] = dist <= 18;
-      }
-    }
-
-    if (distanceSensorsMm.D === undefined) {
-      distanceSensorsMm.D = this.castUltrasonicRayMm([0, 48, -68], pos, rot);
+      if (part.catalogId !== 'color-sensor') continue;
+      const port = part.port ?? 'E';
+      const [wx, , wz] = robotLocalMmToSceneMeters(part.positionMm, pos, rot);
+      const [sxMm, , szMm] = sceneMetersToFieldMm(
+        wx,
+        0,
+        wz,
+        this.tableWidthMm,
+        this.tableDepthMm
+      );
+      colorSensors[port] = this.sampler.sampleSensor(port, sxMm, szMm, 4);
     }
 
     const motorSnap: Record<string, MotorTelemetry> = {};
@@ -1476,32 +1461,11 @@ export class RapierPhysicsWorld {
       hubLightColor: this.hubLightColor,
       motors: motorSnap,
       colorSensors,
-      distanceSensorsMm,
-      forceSensorsPressed,
       score,
       activeRuleDescriptions: activeRules,
       matchTimeRemainingSec: Math.max(0, Math.round(this.matchRemainingSec * 10) / 10),
       attachments,
     };
-  }
-
-  private castUltrasonicRayMm(
-    localMm: [number, number, number],
-    pos: { x: number; y: number; z: number },
-    rot: { x: number; y: number; z: number; w: number }
-  ): number {
-    const q = new THREE.Quaternion(rot.x, rot.y, rot.z, rot.w);
-    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(q).normalize();
-    const [ox, oy, oz] = robotLocalMmToSceneMeters(localMm, pos, rot);
-
-    const ray = new RAPIER.Ray(
-      { x: ox + forward.x * 0.035, y: Math.max(0.02, oy), z: oz + forward.z * 0.035 },
-      { x: forward.x, y: forward.y, z: forward.z }
-    );
-
-    const hit = this.world.castRay(ray, 2.0, true, undefined, CG_ROBOT_MOVING);
-    if (!hit) return 2000;
-    return Math.min(2000, Math.max(0, Math.round(hit.timeOfImpact * M_TO_MM)));
   }
 
   public getRenderState(): PhysicsRenderState {

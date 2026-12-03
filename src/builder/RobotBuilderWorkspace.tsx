@@ -260,8 +260,7 @@ export const RobotBuilderWorkspace: React.FC = () => {
                 ['electronics', 'SPIKE Hub/Motors'],
                 ['wheels', 'Wheels'],
                 ['beams', 'Technic'],
-                ['connectors', 'Gears/Pins'],
-                ['attachments', 'Tools'],
+                ['connectors', 'Gears/Pins/Axles'],
               ] as const
             ).map(([cat, lbl]) => (
               <button
@@ -638,9 +637,10 @@ export const RobotBuilderWorkspace: React.FC = () => {
                   <option value="right-drive">Right Drive Motor</option>
                   <option value="attachment-motor">Attachment Motor</option>
                   <option value="color-sensor">Color Sensor</option>
-                  <option value="distance-sensor">Distance Sensor</option>
-                  <option value="force-sensor">Force Sensor</option>
                 </select>
+                <p className="text-[10px] text-slate-500 pt-0.5">
+                  Legal sensors: colour sensor + hub IMU gyro only.
+                </p>
               </label>
             </div>
 

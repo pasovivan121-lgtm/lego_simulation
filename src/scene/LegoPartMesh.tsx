@@ -48,6 +48,25 @@ function absPlasticProps(color: string, ghost: boolean, selected: boolean) {
 
 const TECHNIC_HOLE_RADIUS = 0.0024; // 4.8 mm axle hole
 
+/** Genuine LEGO tooth counts — the mesh pitch radius is diameter / 2. */
+const GEAR_TEETH: Partial<Record<LegoPartCatalogId, number>> = {
+  'gear-12t': 12,
+  'gear-16t': 16,
+  'gear-20t': 20,
+  'gear-24t': 24,
+  'gear-36t': 36,
+};
+
+const AXLE_IDS: LegoPartCatalogId[] = [
+  'axle-3m',
+  'axle-4m',
+  'axle-5m',
+  'axle-6m',
+  'axle-8m',
+  'axle-10m',
+  'axle-12m',
+];
+
 /** Rotation that aligns a Y-axis disc/torus with the given face normal. */
 const FACE_ROTATION: Record<'x' | 'y' | 'z', [number, number, number]> = {
   x: [0, 0, Math.PI / 2],
@@ -148,7 +167,7 @@ export const LegoPartMesh: React.FC<LegoPartMeshProps> = ({
 
   // Cross-axle profile (two 4.7 × 1.7 mm arms) extruded along the axle axis
   const axleGeometry = useMemo(() => {
-    if (catalogId !== 'axle-6m') return null;
+    if (!AXLE_IDS.includes(catalogId)) return null;
     const arm = 0.00235;
     const web = 0.00085;
     const shape = new THREE.Shape();
@@ -605,9 +624,10 @@ export const LegoPartMesh: React.FC<LegoPartMeshProps> = ({
   }
 
   // ==================== 9. GEARS (real tooth count, pitch, bore & lightening holes) ====================
-  if (catalogId === 'gear-20t' || catalogId === 'gear-36t') {
-    const teeth = catalogId === 'gear-20t' ? 20 : 36;
-    const isBevel = catalogId === 'gear-20t';
+  const gearTeethCount = GEAR_TEETH[catalogId];
+  if (gearTeethCount) {
+    const teeth = gearTeethCount;
+    const isBevel = catalogId === 'gear-12t' || catalogId === 'gear-20t';
     const pitchRadius = h * 0.5;
     const toothHeight = pitchRadius * 0.15;
     const rootRadius = pitchRadius - toothHeight * 0.35;
@@ -673,6 +693,99 @@ export const LegoPartMesh: React.FC<LegoPartMeshProps> = ({
     );
   }
 
+  // ==================== 9c. BUSHINGS ====================
+  if (catalogId === 'bushing-half' || catalogId === 'bushing-full') {
+    const thickness = catalogId === 'bushing-half' ? 0.004 : 0.008;
+    return (
+      <group onClick={onClick}>
+        <mesh rotation={[Math.PI * 0.5, 0, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[0.0042, 0.0042, thickness, 18]} />
+          <meshPhysicalMaterial {...absPlasticProps(color, ghost, selected)} roughness={0.4} />
+        </mesh>
+        <mesh rotation={[Math.PI * 0.5, 0, 0]}>
+          <cylinderGeometry args={[0.0024, 0.0024, thickness * 1.04, 12]} />
+          <meshStandardMaterial color="#0a0e15" roughness={0.9} />
+        </mesh>
+      </group>
+    );
+  }
+
+  // ==================== 9d. AXLE-PIN 2L & PERPENDICULAR CONNECTOR ====================
+  if (catalogId === 'axle-pin-2l') {
+    return (
+      <group onClick={onClick}>
+        <mesh position={[0, 0, -l * 0.24]} rotation={[Math.PI * 0.5, 0, 0]} castShadow>
+          <cylinderGeometry args={[TECHNIC_HOLE_RADIUS, TECHNIC_HOLE_RADIUS, l * 0.5, 16]} />
+          <meshPhysicalMaterial {...absPlasticProps(color, ghost, selected)} roughness={0.45} />
+        </mesh>
+        <mesh position={[0, 0, l * 0.26]} rotation={[Math.PI * 0.5, 0, 0]} castShadow>
+          <cylinderGeometry args={[0.0034, 0.0034, 0.0028, 16]} />
+          <meshPhysicalMaterial {...absPlasticProps('#18181b', ghost, selected)} roughness={0.45} />
+        </mesh>
+      </group>
+    );
+  }
+
+  if (catalogId === 'connector-perp-3l') {
+    return (
+      <group onClick={onClick}>
+        <RoundedBox args={[0.008, 0.008, l * 0.9]} radius={0.0012} castShadow receiveShadow>
+          <meshPhysicalMaterial {...absPlasticProps(color, ghost, selected)} roughness={0.42} />
+        </RoundedBox>
+        <mesh rotation={[Math.PI * 0.5, 0, 0]} position={[0, h * 0.42, 0]} castShadow>
+          <cylinderGeometry args={[0.0048, 0.0048, h * 0.7, 16]} />
+          <meshPhysicalMaterial {...absPlasticProps(color, ghost, selected)} roughness={0.42} />
+        </mesh>
+        {!ghost ? (
+          <TechnicHoles
+            holes={[
+              { position: [0, h * 0.82, 0], axis: 'y' },
+              { position: [0, 0, -l * 0.3], axis: 'x' },
+              { position: [0, 0, l * 0.3], axis: 'x' },
+            ]}
+            radius={TECHNIC_HOLE_RADIUS * 0.85}
+          />
+        ) : null}
+      </group>
+    );
+  }
+
+  // ==================== 9e. BENT (L-SHAPED) 3x5 LIFTARM ====================
+  if (catalogId === 'beam-l-3x5') {
+    const longArm = 0.040;
+    const shortArm = 0.024;
+    const lHoles: HoleInstance[] = [];
+    for (let i = 0; i < 5; i++) {
+      lHoles.push({ position: [0, 0, (-longArm * 0.5 + 0.004 + i * 0.008)], axis: 'x' });
+    }
+    for (let i = 1; i < 3; i++) {
+      lHoles.push({ position: [-shortArm * 0.5 + 0.004 + i * 0.008, 0, longArm * 0.5 - 0.004], axis: 'z' });
+    }
+    return (
+      <group onClick={onClick}>
+        <RoundedBox
+          args={[0.008, 0.008, longArm - 0.008]}
+          radius={0.0016}
+          position={[0, 0, 0.004]}
+          castShadow
+          receiveShadow
+        >
+          <meshPhysicalMaterial {...absPlasticProps(color, ghost, selected)} />
+        </RoundedBox>
+        <RoundedBox
+          args={[shortArm, 0.008, 0.008]}
+          radius={0.0016}
+          position={[-0.008, 0, longArm * 0.5 - 0.004]}
+          castShadow
+          receiveShadow
+        >
+          <meshPhysicalMaterial {...absPlasticProps(color, ghost, selected)} />
+        </RoundedBox>
+        {!ghost ? <TechnicHoles holes={lHoles} radius={TECHNIC_HOLE_RADIUS * 0.9} /> : null}
+      </group>
+    );
+  }
+
   // ==================== 10. TECHNIC LIFTARMS ====================
   const modulesCount = Math.max(1, Math.round(lMm / 8));
   const isBeam = catalogId.startsWith('beam-');
@@ -715,7 +828,7 @@ export const LegoPartMesh: React.FC<LegoPartMeshProps> = ({
   }
 
   // ==================== 11. CROSS AXLE ====================
-  if (catalogId === 'axle-6m' && axleGeometry) {
+  if (AXLE_IDS.includes(catalogId) && axleGeometry) {
     return (
       <mesh geometry={axleGeometry} castShadow receiveShadow onClick={onClick}>
         <meshPhysicalMaterial {...absPlasticProps(color, ghost, selected)} />
@@ -724,7 +837,11 @@ export const LegoPartMesh: React.FC<LegoPartMeshProps> = ({
   }
 
   // ==================== 12. FRICTION PIN ====================
-  if (catalogId === 'pin-2m') {
+  if (
+    catalogId === 'pin-2m' ||
+    catalogId === 'pin-3l-blue' ||
+    catalogId === 'pin-frictionless-3l'
+  ) {
     return (
       <group onClick={onClick}>
         <mesh rotation={[Math.PI * 0.5, 0, 0]} castShadow receiveShadow>
@@ -736,7 +853,7 @@ export const LegoPartMesh: React.FC<LegoPartMeshProps> = ({
           <cylinderGeometry args={[0.0034, 0.0034, 0.0028, 18]} />
           <meshPhysicalMaterial {...absPlasticProps(color, ghost, selected)} roughness={0.42} />
         </mesh>
-        {[-l * 0.22, l * 0.22].map((zOff, i) => (
+        {(catalogId === 'pin-2m' ? [-l * 0.22, l * 0.22] : []).map((zOff, i) => (
           <mesh key={i} position={[0, 0, zOff]} rotation={[Math.PI * 0.5, 0, 0]}>
             <torusGeometry args={[TECHNIC_HOLE_RADIUS * 0.99, 0.0005, 6, 18]} />
             <meshStandardMaterial color="#0f172a" roughness={0.7} />
@@ -752,16 +869,6 @@ export const LegoPartMesh: React.FC<LegoPartMeshProps> = ({
       <RoundedBox args={[w, h, l]} radius={0.0016} smoothness={2} castShadow receiveShadow>
         <meshPhysicalMaterial {...absPlasticProps(color, ghost, selected)} />
       </RoundedBox>
-      {catalogId === 'bumper-blade' ? (
-        <TechnicHoles
-          holes={[
-            { position: [-w * 0.4 + 0.0002, h * 0.06, l * 0.5], axis: 'z' },
-            { position: [w * 0.4 - 0.0002, h * 0.06, l * 0.5], axis: 'z' },
-            { position: [-w * 0.4 + 0.0002, h * 0.06, -l * 0.5], axis: 'z' },
-            { position: [w * 0.4 - 0.0002, h * 0.06, -l * 0.5], axis: 'z' },
-          ]}
-        />
-      ) : null}
     </group>
   );
 };
