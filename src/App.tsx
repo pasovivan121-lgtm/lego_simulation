@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { ClipboardList, Code2, Crosshair, Loader2, X, Wrench } from 'lucide-react';
+import { CircuitBoard, ClipboardList, Code2, Crosshair, Loader2, X, Wrench } from 'lucide-react';
 import { AiCopilotPanel } from './ai/AiCopilotPanel';
 import { AuthScreen } from './auth/AuthScreen';
 import { useTeamStore } from './auth/useTeamStore';
 import { AttachmentsPanel } from './attachments/AttachmentsPanel';
 import { RobotBuilderWorkspace } from './builder/RobotBuilderWorkspace';
+import { ElectronicsPanel } from './electronics/ElectronicsPanel';
+import { electronicsRuntime } from './electronics/runtime';
 import { useProjectStore } from './projects/useProjectStore';
 import { MonacoPybricksEditor } from './pybricks/MonacoPybricksEditor';
 import { SimulationViewport } from './scene/SimulationViewport';
@@ -16,11 +18,13 @@ import { TeamChatPanel } from './ui/TeamChatPanel';
 import { TeamDashboardModal } from './ui/TeamDashboardModal';
 import { TelemetryHudOverlay } from './ui/TelemetryHudOverlay';
 import { TopNavbar } from './ui/TopNavbar';
+import { useFieldKeyboardControls } from './ui/useFieldKeyboardControls';
 
-type RightTab = 'code' | 'attachments' | 'base' | 'log';
+type RightTab = 'code' | 'attachments' | 'base' | 'log' | 'electronics';
 
 const RIGHT_TABS: { id: RightTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'code', label: 'Pybricks', icon: Code2 },
+  { id: 'electronics', label: 'Electronics', icon: CircuitBoard },
   { id: 'attachments', label: 'Attachments', icon: Wrench },
   { id: 'base', label: 'Base Setup', icon: Crosshair },
   { id: 'log', label: 'Match Log', icon: ClipboardList },
@@ -29,7 +33,11 @@ const RIGHT_TABS: { id: RightTab; label: string; icon: React.ComponentType<{ cla
 export const App: React.FC = () => {
   const hydrateStore = useProjectStore((s) => s.hydrateStore);
   const workspaceMode = useProjectStore((s) => s.workspaceMode);
+  const hardwareMode = useProjectStore((s) => s.hardwareMode);
   const showAiCopilot = useProjectStore((s) => s.showAiCopilot);
+
+  // Arrow-key prop nudging works in the 3D viewport and the top-down planner.
+  useFieldKeyboardControls();
 
   // Team workspace session (only enforced once Supabase env vars are present)
   const teamReady = useTeamStore((s) => s.ready);
@@ -50,6 +58,19 @@ export const App: React.FC = () => {
   useEffect(() => {
     void initializeTeam();
   }, [initializeTeam]);
+
+  // DIY opens the electronics bench when it enters the simulator; LEGO mode
+  // restores the Pybricks runtime. Robot CAD and every shared tab stay open.
+  useEffect(() => {
+    if (hardwareMode === 'diy') {
+      setRightTab((current) => (current === 'code' || current === 'attachments' ? 'electronics' : current));
+    } else {
+      setRightTab((current) => (current === 'electronics' ? 'code' : current));
+      // Leaving DIY halts the Arduino/ESP runtime so a running sketch can never
+      // keep driving the robot behind the LEGO SPIKE competition view.
+      electronicsRuntime.stop();
+    }
+  }, [hardwareMode]);
 
   // Push the active project (field, props, robot, code) to the team workspace
   const projectUpdatedAt = useProjectStore((s) => s.getActiveProject().updatedAt);
@@ -110,7 +131,11 @@ export const App: React.FC = () => {
               {workspaceMode === 'simulator' ? (
                 <>
                   <div className="shrink-0 flex items-center gap-0.5 px-1.5 py-1 bg-ide-panel border-b border-ide-border">
-                    {RIGHT_TABS.map(({ id, label, icon: Icon }) => (
+                    {RIGHT_TABS.filter((t) =>
+                      hardwareMode === 'diy'
+                        ? t.id !== 'code' && t.id !== 'attachments'
+                        : t.id !== 'electronics'
+                    ).map(({ id, label, icon: Icon }) => (
                       <button
                         key={id}
                         type="button"
@@ -127,8 +152,13 @@ export const App: React.FC = () => {
                     ))}
                   </div>
                   <div className="flex-1 min-h-0">
-                    {rightTab === 'code' ? <MonacoPybricksEditor /> : null}
-                    {rightTab === 'attachments' ? <AttachmentsPanel /> : null}
+                    {rightTab === 'code' && hardwareMode === 'lego' ? <MonacoPybricksEditor /> : null}
+                    {rightTab === 'electronics' && hardwareMode === 'diy' ? (
+                      <ElectronicsPanel />
+                    ) : null}
+                    {rightTab === 'attachments' && hardwareMode === 'lego' ? (
+                      <AttachmentsPanel />
+                    ) : null}
                     {rightTab === 'base' ? <BaseStagingPanel /> : null}
                     {rightTab === 'log' ? <MatchLogPanel /> : null}
                   </div>
@@ -140,8 +170,8 @@ export const App: React.FC = () => {
           </>
         )}
 
-        {/* ATTACHMENT STUDIO ALSO AVAILABLE FROM THE ROBOT CAD WORKSPACE */}
-        {workspaceMode === 'robot-builder' ? (
+        {/* ATTACHMENT STUDIO ALSO AVAILABLE FROM THE ROBOT CAD WORKSPACE (LEGO ONLY) */}
+        {workspaceMode === 'robot-builder' && hardwareMode === 'lego' ? (
           <>
             <button
               type="button"

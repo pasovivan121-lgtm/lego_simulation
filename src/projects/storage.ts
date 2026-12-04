@@ -1,6 +1,7 @@
 import { openDB, IDBPDatabase } from 'idb';
 import JSZip from 'jszip';
 import { CompetitionProject, ProjectAsset } from './types';
+import { getAssetBytes, putAssetBlob } from './assetStore';
 
 const DB_NAME = 'bricksim-universal-v2-db';
 const DB_VERSION = 2;
@@ -136,7 +137,13 @@ export async function exportProjectAsZip(project: CompetitionProject): Promise<B
   for (const [assetId, asset] of Object.entries(project.assets || {})) {
     const safeName = `${assetId}_${asset.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
     const zipPath = `assets/${safeName}`;
-    assetsFolder?.file(safeName, dataUrlToUint8Array(asset.dataUrl));
+    // Binary-first: copy the stored Blob bytes verbatim into the archive.
+    const storedBytes = await getAssetBytes(assetId);
+    if (storedBytes) {
+      assetsFolder?.file(safeName, storedBytes);
+    } else if (asset.dataUrl) {
+      assetsFolder?.file(safeName, dataUrlToUint8Array(asset.dataUrl));
+    }
     assetManifest[assetId] = {
       id: asset.id,
       name: asset.name,
@@ -206,13 +213,20 @@ export async function importProjectFromFile(file: File): Promise<CompetitionProj
       const entry = zip.file(meta.zipPath);
       if (entry) {
         const bytes = await entry.async('uint8array');
+        // Restore the raw binary Blob (no base64 left in the project record).
+        await putAssetBlob(meta.id, new Blob([bytes.slice().buffer as ArrayBuffer], { type: meta.mimeType }), {
+          name: meta.name,
+          format: meta.format,
+          mimeType: meta.mimeType,
+        });
         restoredAssets[assetId] = {
           id: meta.id,
           name: meta.name,
           format: meta.format,
           mimeType: meta.mimeType,
           sizeBytes: meta.sizeBytes,
-          dataUrl: uint8ArrayToDataUrl(bytes, meta.mimeType),
+          dataUrl: '',
+          blobStored: true,
         };
       }
     }
@@ -237,6 +251,8 @@ export interface WorkspaceBackup {
   exportedAt: string;
   activeProjectId: string | null;
   projects: CompetitionProject[];
+  /** Binary model files carried next to workspace.json (never base64-inlined). */
+  assetFiles?: Record<string, { path: string; name: string; format: string; mimeType: string; sizeBytes: number }>;
 }
 
 /** Bundles every project currently stored in IndexedDB into one `.zip`. */
@@ -244,15 +260,39 @@ export async function exportWorkspaceBackup(
   projects: CompetitionProject[],
   activeProjectId: string | null
 ): Promise<Blob> {
+  const zip = new JSZip();
+  const assetFiles: NonNullable<WorkspaceBackup['assetFiles']> = {};
+  const seen = new Set<string>();
+
+  // Uploaded models now live outside the project JSON: write their raw bytes.
+  for (const project of projects) {
+    for (const asset of Object.values(project.assets || {})) {
+      if (seen.has(asset.id)) continue;
+      seen.add(asset.id);
+      const bytes = await getAssetBytes(asset.id);
+      if (!bytes) continue;
+      const safeName = `${asset.id}_${asset.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const path = `assets/${safeName}`;
+      zip.file(path, bytes);
+      assetFiles[asset.id] = {
+        path,
+        name: asset.name,
+        format: asset.format,
+        mimeType: asset.mimeType,
+        sizeBytes: asset.sizeBytes,
+      };
+    }
+  }
+
   const backup: WorkspaceBackup = {
     format: 'bricksim-workspace',
     version: 1,
     exportedAt: new Date().toISOString(),
     activeProjectId,
     projects,
+    assetFiles,
   };
 
-  const zip = new JSZip();
   zip.file('workspace.json', JSON.stringify(backup));
   return zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
 }
@@ -306,6 +346,22 @@ export async function importWorkspaceBackup(
   if (backup && backup.format === 'bricksim-workspace' && Array.isArray(backup.projects)) {
     const projects = backup.projects.filter(isProjectShape);
     if (projects.length === 0) throw new Error('Backup contains no valid projects');
+
+    // Restore binary model files back into the asset Blob store.
+    if (file.name.toLowerCase().endsWith('.zip')) {
+      const zip = await JSZip.loadAsync(await file.arrayBuffer());
+      for (const [assetId, meta] of Object.entries(backup.assetFiles ?? {})) {
+        const entry = zip.file(meta.path);
+        if (!entry) continue;
+        const bytes = await entry.async('uint8array');
+        await putAssetBlob(
+          assetId,
+          new Blob([bytes.slice().buffer as ArrayBuffer], { type: meta.mimeType }),
+          { name: meta.name, format: meta.format, mimeType: meta.mimeType }
+        );
+      }
+    }
+
     return {
       projects,
       activeProjectId:

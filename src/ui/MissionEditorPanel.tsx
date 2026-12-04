@@ -28,6 +28,8 @@ import {
 } from '../projects/types';
 import { useProjectStore } from '../projects/useProjectStore';
 import { readFileAsProjectAsset } from '../scene/ModelImporter';
+import { DownloadModelMenu } from './DownloadModelMenu';
+import { slugifyModelName } from '../export/modelExporters';
 
 const PRIMITIVE_SPAWN_PRESETS: {
   kind: PrimitivePropKind;
@@ -211,8 +213,16 @@ const PRIMITIVE_SPAWN_PRESETS: {
   },
 ];
 
+/** LEGO-assembled props are a Technic-palette feature, never offered in the DIY workspace. */
+const LEGO_ONLY_PROP_KINDS = new Set<PrimitivePropKind>([
+  'lego-flower',
+  'lego-bush',
+  'lego-tree',
+]);
+
 export const MissionEditorPanel: React.FC = () => {
   const project = useProjectStore((s) => s.getActiveProject());
+  const hardwareMode = useProjectStore((s) => s.hardwareMode);
   const updateTableConfig = useProjectStore((s) => s.updateTableConfig);
   const selectedModelId = useProjectStore((s) => s.selectedMissionModelId);
   const selectMissionModel = useProjectStore((s) => s.selectMissionModel);
@@ -288,6 +298,8 @@ export const MissionEditorPanel: React.FC = () => {
     setUploadingModel(true);
     try {
       for (const file of Array.from(files)) {
+        // LEGO/Studio formats stay out of the DIY workspace (drag-drop guard).
+        if (hardwareMode === 'diy' && /\.(io|ldr|mpd)$/i.test(file.name)) continue;
         const { asset, inferredDimensionsMm } = await readFileAsProjectAsset(file);
         const cx = Math.round(project.table.widthMm * 0.5);
         const cz = Math.round(project.table.depthMm * 0.5);
@@ -698,21 +710,41 @@ export const MissionEditorPanel: React.FC = () => {
                   onClick={() => modelInputRef.current?.click()}
                   className="px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold"
                 >
-                  {uploadingModel ? 'Loading...' : 'Upload .io / .ldr / .glb / .stl'}
+                  {uploadingModel
+                    ? 'Loading...'
+                    : hardwareMode === 'lego'
+                      ? 'Upload .io / .ldr / .glb / .stl'
+                      : 'Upload .glb / .stl / .obj'}
                 </button>
                 <input
                   ref={modelInputRef}
                   type="file"
                   multiple
-                  accept=".glb,.gltf,.stl,.obj,.ldr,.mpd,.io"
+                  accept={
+                    hardwareMode === 'lego'
+                      ? '.glb,.gltf,.stl,.obj,.ldr,.mpd,.io'
+                      : '.glb,.gltf,.stl,.obj'
+                  }
                   className="hidden"
                   onChange={(e) => void handleModelFilesImport(e.target.files)}
                 />
               </div>
               <p className="text-[11px] text-slate-400">
-                Supports BrickLink Studio <code className="text-amber-300">.io</code>, LDraw{' '}
-                <code className="text-amber-300">.ldr</code>, <code className="text-slate-200">.glb/.gltf</code>,{' '}
-                <code className="text-slate-200">.stl</code>, and <code className="text-slate-200">.obj</code>.
+                {hardwareMode === 'lego' ? (
+                  <>
+                    Supports BrickLink Studio <code className="text-amber-300">.io</code>, LDraw{' '}
+                    <code className="text-amber-300">.ldr</code>,{' '}
+                    <code className="text-slate-200">.glb/.gltf</code>,{' '}
+                    <code className="text-slate-200">.stl</code>, and{' '}
+                    <code className="text-slate-200">.obj</code>.
+                  </>
+                ) : (
+                  <>
+                    Tinkercad-ready <code className="text-slate-200">.glb/.gltf</code>,{' '}
+                    <code className="text-slate-200">.stl</code>, and{' '}
+                    <code className="text-slate-200">.obj</code> — no LEGO formats in DIY mode.
+                  </>
+                )}
               </p>
             </div>
 
@@ -722,7 +754,9 @@ export const MissionEditorPanel: React.FC = () => {
                 Quick-Spawn Parametric Mission Props
               </div>
               <div className="grid grid-cols-2 gap-1.5">
-                {PRIMITIVE_SPAWN_PRESETS.map((preset) => (
+                {PRIMITIVE_SPAWN_PRESETS.filter(
+                  (preset) => hardwareMode === 'lego' || !LEGO_ONLY_PROP_KINDS.has(preset.kind)
+                ).map((preset) => (
                   <button
                     key={preset.label}
                     type="button"
@@ -838,6 +872,21 @@ export const MissionEditorPanel: React.FC = () => {
                     className="font-semibold bg-ide-bg px-2 py-1 rounded border border-ide-border text-slate-100 w-44"
                   />
                   <div className="flex items-center gap-1.5">
+                    <DownloadModelMenu
+                      targetKey={`mission:${selectedModel.id}`}
+                      fileBase={`mission-${slugifyModelName(selectedModel.name, 'prop')}`}
+                      formats={
+                        selectedModel.assetId ? ['glb', 'stl', 'original'] : ['glb', 'stl']
+                      }
+                      asset={
+                        selectedModel.assetId
+                          ? project.assets[selectedModel.assetId]
+                          : undefined
+                      }
+                      compact
+                      label={`mission model ${selectedModel.name}`}
+                      title="Download this field prop uncompressed (.glb / .stl)"
+                    />
                     <input
                       type="color"
                       value={selectedModel.color}

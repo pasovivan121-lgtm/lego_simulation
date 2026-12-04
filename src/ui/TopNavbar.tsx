@@ -3,6 +3,7 @@ import {
   Bot,
   Boxes,
   ChevronDown,
+  CircuitBoard,
   Code2,
   FolderKanban,
   Laptop,
@@ -15,15 +16,55 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
-import { AppWorkspaceMode } from '../projects/types';
+import { AppWorkspaceMode, HardwareMode } from '../projects/types';
 import { useProjectStore } from '../projects/useProjectStore';
+import { DownloadModelMenu } from './DownloadModelMenu';
+import { electronicsRuntime } from '../electronics/runtime';
+import { useElectronicsSnapshot } from '../electronics/useElectronicsSnapshot';
 import { useTeamStore } from '../auth/useTeamStore';
 import { pybricksRunner } from '../pybricks/PybricksRunner';
+
+/**
+ * DIY playback: Run starts the active Arduino / MicroPython sketch on the
+ * electronics bridge, Stop halts it. Same visual placement as the LEGO
+ * Pybricks playback so both modes share the full control set.
+ */
+const DiyRunControls: React.FC = () => {
+  const snapshot = useElectronicsSnapshot();
+  const config = useProjectStore((s) => s.getElectronics());
+
+  return (
+    <>
+      <button
+        type="button"
+        disabled={snapshot.running}
+        onClick={() => void electronicsRuntime.start(config)}
+        title="Run the active Arduino / ESP sketch (bench drive, match clock stays frozen)"
+        className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 text-xs font-bold shadow"
+      >
+        <Play className="w-3.5 h-3.5 fill-current" />
+        <span>Run</span>
+      </button>
+
+      <button
+        type="button"
+        disabled={!snapshot.running}
+        onClick={() => electronicsRuntime.stop()}
+        title="Stop the Arduino / ESP sketch & motors"
+        className="p-1.5 rounded-lg bg-ide-surface hover:bg-red-950/60 disabled:opacity-40 text-red-400 border border-ide-border"
+      >
+        <Square className="w-3.5 h-3.5 fill-current" />
+      </button>
+    </>
+  );
+};
 
 export const TopNavbar: React.FC = () => {
   const project = useProjectStore((s) => s.getActiveProject());
   const workspaceMode = useProjectStore((s) => s.workspaceMode);
   const setWorkspaceMode = useProjectStore((s) => s.setWorkspaceMode);
+  const hardwareMode = useProjectStore((s) => s.hardwareMode);
+  const setHardwareMode = useProjectStore((s) => s.setHardwareMode);
   const setShowProjectModal = useProjectStore((s) => s.setShowProjectModal);
   const showAiCopilot = useProjectStore((s) => s.showAiCopilot);
   const setShowAiCopilot = useProjectStore((s) => s.setShowAiCopilot);
@@ -58,6 +99,20 @@ export const TopNavbar: React.FC = () => {
     }
   };
 
+  // DIY swaps the Pybricks IDE for the electronics bench, but every shared
+  // workspace (field props, Robot CAD) stays reachable in both modes.
+  const workspaceTabs = (hardwareMode === 'diy'
+    ? [
+        ['simulator', 'Electronics Bench', CircuitBoard],
+        ['mission-editor', 'Field & Props', Boxes],
+        ['robot-builder', 'Robot CAD', Wrench],
+      ]
+    : [
+        ['simulator', 'Pybricks IDE', Code2],
+        ['mission-editor', 'Field & Props', Boxes],
+        ['robot-builder', 'Robot CAD', Wrench],
+      ]) as [AppWorkspaceMode, string, React.ComponentType<{ className?: string }>][];
+
   return (
     <header className="min-h-[48px] shrink-0 bg-ide-panel border-b border-ide-border px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 z-30">
       {/* LEFT: Brand & Multi-Project Workspace Switcher */}
@@ -83,15 +138,46 @@ export const TopNavbar: React.FC = () => {
         </button>
       </div>
 
-      {/* CENTER: Workspace Mode Switcher */}
-      <div className="flex items-center gap-1 p-0.5 rounded-lg bg-ide-bg border border-ide-border shrink-0">
+      {/* CENTER: Hardware Mode + Workspace Mode Switchers */}
+      <div
+        className="flex items-center gap-1 p-0.5 rounded-lg bg-ide-bg border border-ide-border shrink-0"
+        title="LEGO SPIKE keeps competition rules 100% strict · DIY Electronics unlocks Arduino/ESP prototyping"
+      >
         {(
           [
-            ['simulator', 'Pybricks IDE', Code2],
-            ['mission-editor', 'Field & Props', Boxes],
-            ['robot-builder', 'Robot CAD', Wrench],
-          ] as [AppWorkspaceMode, string, React.ComponentType<{ className?: string }>][]
+            ['lego', 'LEGO', Bot],
+            ['diy', 'DIY', CircuitBoard],
+          ] as [HardwareMode, string, React.ComponentType<{ className?: string }>][]
         ).map(([mode, label, Icon]) => {
+          const active = hardwareMode === mode;
+          return (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => setHardwareMode(mode)}
+              aria-label={mode === 'lego' ? 'LEGO SPIKE competition mode' : 'DIY electronics mode'}
+              title={
+                mode === 'lego'
+                  ? 'LEGO SPIKE Competition: strict Technic parts, colour + gyro sensors only'
+                  : 'DIY Electronics / Tinkercad: Arduino, ESP, motors, sensors and the serial monitor'
+              }
+              className={`flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold transition-all ${
+                active
+                  ? mode === 'diy'
+                    ? 'bg-cyan-500 text-slate-950 border border-cyan-300/60'
+                    : 'bg-emerald-500 text-slate-950 border border-emerald-300/60'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden xl:inline">{label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex items-center gap-1 p-0.5 rounded-lg bg-ide-bg border border-ide-border shrink-0">
+        {workspaceTabs.map(([mode, label, Icon]) => {
           const active = workspaceMode === mode;
           return (
             <button
@@ -113,6 +199,9 @@ export const TopNavbar: React.FC = () => {
 
       {/* RIGHT: Simulation Playback Controls + AI Copilot (Zero Overflow) */}
       <div className="flex items-center gap-1.5 shrink-0">
+        {/* LEGO keeps the Pybricks playback; DIY runs the active Arduino/ESP sketch */}
+        {hardwareMode === 'lego' ? (
+          <>
         {simState === 'running' ? (
           <button
             type="button"
@@ -144,6 +233,10 @@ export const TopNavbar: React.FC = () => {
         >
           <Square className="w-3.5 h-3.5 fill-current" />
         </button>
+          </>
+        ) : (
+          <DiyRunControls />
+        )}
 
         <button
           type="button"
@@ -163,6 +256,21 @@ export const TopNavbar: React.FC = () => {
           <RotateCcw className="w-3.5 h-3.5 text-cyan-400" />
           <span className="hidden lg:inline">Reset Field</span>
         </button>
+
+        <DownloadModelMenu
+          targetKey="robot"
+          fileBase={hardwareMode === 'lego' ? 'lego-spike-robot' : 'diy-electronics-robot'}
+          formats={hardwareMode === 'lego' ? ['glb', 'stl', 'io'] : ['glb', 'stl']}
+          robot={
+            project.robots.find((r) => r.id === project.activeRobotId) ?? project.robots[0] ?? null
+          }
+          label="Download Robot"
+          title={
+            hardwareMode === 'lego'
+              ? 'Download the assembled LEGO SPIKE robot uncompressed (.glb / .stl) or as BrickLink Studio .io'
+              : 'Download the DIY robot uncompressed (.glb / .stl)'
+          }
+        />
 
         <div
           className="hidden md:flex items-center rounded-lg bg-ide-bg border border-ide-border p-0.5 text-[11px] font-mono"

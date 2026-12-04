@@ -28,6 +28,9 @@ import { useProjectStore } from '../projects/useProjectStore';
 import { MM_TO_M, M_TO_MM } from '../scene/coordinates';
 import { LegoPartMesh } from '../scene/LegoPartMesh';
 import { readFileAsProjectAsset } from '../scene/ModelImporter';
+import { DownloadModelMenu } from '../ui/DownloadModelMenu';
+import { ExportableGroup } from '../export/ExportableGroup';
+import { registerExportable, unregisterExportable } from '../export/sceneRegistry';
 
 const LEGO_SWATCHES = [
   '#facc15', // SPIKE Yellow
@@ -52,6 +55,7 @@ function snapToPlate3_2mm(valMm: number): number {
 
 export const RobotBuilderWorkspace: React.FC = () => {
   const project = useProjectStore((s) => s.getActiveProject());
+  const hardwareMode = useProjectStore((s) => s.hardwareMode);
   const setActiveRobotParts = useProjectStore((s) => s.setActiveRobotParts);
   const setWorkspaceMode = useProjectStore((s) => s.setWorkspaceMode);
   const triggerResetField = useProjectStore((s) => s.triggerResetField);
@@ -66,6 +70,7 @@ export const RobotBuilderWorkspace: React.FC = () => {
   const [ghostPosMm, setGhostPosMm] = useState<[number, number, number]>([0, 16, 0]);
   const [ghostYawDeg, setGhostYawDeg] = useState<number>(0);
   const [ghostPitchDeg, setGhostPitchDeg] = useState<number>(0);
+  const partGroupRefs = useRef<Record<string, THREE.Group | null>>({});
   const [selectedPartId, setSelectedPartId] = useState<string | null>(
     activeRobot.parts[0]?.id ?? null
   );
@@ -77,6 +82,21 @@ export const RobotBuilderWorkspace: React.FC = () => {
     () => activeRobot.parts.find((p) => p.id === selectedPartId) ?? null,
     [activeRobot.parts, selectedPartId]
   );
+
+  // Live exports: register the assembled LEGO robot and every placed part so the
+  // Download Model menu exports the exact uncompressed meshes seen in 3D.
+  useEffect(() => {
+    const registered: [string, THREE.Object3D][] = [];
+    for (const part of activeRobot.parts) {
+      const group = partGroupRefs.current[part.id];
+      if (!group) continue;
+      for (const key of [`part:${part.id}`, `part-catalog:${part.catalogId}`]) {
+        registerExportable(key, group);
+        registered.push([key, group]);
+      }
+    }
+    return () => registered.forEach(([key, group]) => unregisterExportable(key, group));
+  }, [activeRobot.parts]);
 
   // Keyboard shortcuts: R to rotate 90°, F to flip pitch 90°, Delete to remove, Escape to cancel ghost
   useEffect(() => {
@@ -284,8 +304,8 @@ export const RobotBuilderWorkspace: React.FC = () => {
           {filteredCatalog.map((item) => {
             const active = placingCatalogId === item.id;
             return (
+              <div key={item.id} className="relative">
               <button
-                key={item.id}
                 type="button"
                 onClick={() => setPlacingCatalogId(active ? null : item.id)}
                 className={`w-full text-left p-2.5 rounded-lg border transition-all ${
@@ -304,8 +324,22 @@ export const RobotBuilderWorkspace: React.FC = () => {
                   </span>
                   <span className="text-[10px] font-mono text-slate-400">{item.massGrams}g</span>
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1 line-clamp-2">{item.description}</p>
+                <p className="text-[11px] text-slate-400 mt-1 pr-6 line-clamp-2">
+                  {item.description}
+                </p>
               </button>
+              {/* Individual part download, next to the 8 mm snap card */}
+              <div className="absolute bottom-1 right-1 z-10">
+                <DownloadModelMenu
+                  targetKey={`part-catalog:${item.id}`}
+                  fileBase={`lego-${item.id}`}
+                  formats={['glb', 'stl']}
+                  compact
+                  label={`LEGO part ${item.name}`}
+                  title="Download this LEGO Technic part uncompressed (.glb / .stl)"
+                />
+              </div>
+              </div>
             );
           })}
         </div>
@@ -342,6 +376,19 @@ export const RobotBuilderWorkspace: React.FC = () => {
           </div>
 
           <div className="pointer-events-auto flex items-center gap-2">
+            <DownloadModelMenu
+              targetKey="robot"
+              fileBase="lego-spike-robot"
+              formats={hardwareMode === 'lego' ? ['glb', 'stl', 'io'] : ['glb', 'stl']}
+              robot={activeRobot}
+              label="Download Robot"
+              title={
+                hardwareMode === 'lego'
+                  ? 'Download the assembled LEGO SPIKE robot uncompressed (.glb / .stl) or as BrickLink Studio .io'
+                  : 'Download the DIY robot uncompressed (.glb / .stl)'
+              }
+            />
+
             <button
               type="button"
               onClick={() => setShowComGizmo((v) => !v)}
@@ -449,12 +496,16 @@ export const RobotBuilderWorkspace: React.FC = () => {
             </div>
           </Html>
 
-          {/* Placed Robot Parts */}
+          {/* Placed Robot Parts (registered for the Download Model menu) */}
+          <ExportableGroup exportKey="robot">
           {activeRobot.parts.map((part) => {
             const asset = part.assetId ? project.assets[part.assetId] : undefined;
             return (
               <group
                 key={part.id}
+                ref={(el) => {
+                  partGroupRefs.current[part.id] = el;
+                }}
                 position={[
                   part.positionMm[0] * MM_TO_M,
                   part.positionMm[1] * MM_TO_M,
@@ -491,6 +542,7 @@ export const RobotBuilderWorkspace: React.FC = () => {
               </group>
             );
           })}
+          </ExportableGroup>
 
           {/* Translucent 8mm Snapping Ghost Preview */}
           {placingCatalogId ? (
@@ -506,11 +558,13 @@ export const RobotBuilderWorkspace: React.FC = () => {
                 0,
               ]}
             >
-              <LegoPartMesh
-                catalogId={placingCatalogId}
-                color={PART_CATALOG_MAP.get(placingCatalogId)?.defaultColor ?? '#38bdf8'}
-                ghost
-              />
+              <ExportableGroup exportKey={`part-catalog:${placingCatalogId}`}>
+                <LegoPartMesh
+                  catalogId={placingCatalogId}
+                  color={PART_CATALOG_MAP.get(placingCatalogId)?.defaultColor ?? '#38bdf8'}
+                  ghost
+                />
+              </ExportableGroup>
             </group>
           ) : null}
 
@@ -586,6 +640,14 @@ export const RobotBuilderWorkspace: React.FC = () => {
                 value={selectedPart.name}
                 onChange={(e) => updateSelectedPart({ name: e.target.value })}
                 className="font-semibold bg-ide-bg px-2 py-1 rounded border border-ide-border text-slate-100 w-52"
+              />
+              <DownloadModelMenu
+                targetKey={`part:${selectedPart.id}`}
+                fileBase={`lego-${selectedPart.catalogId}`}
+                formats={['glb', 'stl']}
+                compact
+                label={`LEGO part ${selectedPart.name}`}
+                title="Download this LEGO Technic part uncompressed (.glb / .stl)"
               />
               <button
                 type="button"

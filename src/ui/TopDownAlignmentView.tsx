@@ -194,6 +194,10 @@ export const TopDownAlignmentView: React.FC<TopDownAlignmentViewProps> = ({ open
                 <div
                   key={model.id}
                   onPointerDown={(ev) => handlePointerDown(ev, model)}
+                  // Keep the selection: the surface's onClick clears it, so a click
+                  // on a prop must not bubble up (otherwise the ring + readout
+                  // vanish the instant the prop is selected).
+                  onClick={(ev) => ev.stopPropagation()}
                   className={`absolute flex items-center justify-center rounded-[2px] border text-[8px] font-bold cursor-grab active:cursor-grabbing ${
                     isSelected
                       ? 'border-amber-400 ring-2 ring-amber-400/60 z-10'
@@ -219,7 +223,8 @@ export const TopDownAlignmentView: React.FC<TopDownAlignmentViewProps> = ({ open
 
           <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
             <span className="flex items-center gap-1">
-              <Move className="w-3 h-3" /> Drag to nudge · commits on release
+              <Move className="w-3 h-3" /> Drag, or click a prop then ← ↑ → ↓ (5 mm) · Shift = 1
+              mm · Ctrl+←/→ or [ ] = 5° (Shift = 1°)
             </span>
             {selected ? (
               <span className="font-mono text-amber-300">

@@ -107,6 +107,11 @@ const CG_ROBOT_MOVING = (0x0004 << 16) | 0x0001;
 export class RapierPhysicsWorld {
   public world!: RAPIER.World;
   public ready = false;
+  /**
+   * DIY electronics bench: lets LM298N/TB6612 PWM duty drive the wheels without
+   * starting the competition match clock (scoring + timer stay frozen).
+   */
+  public benchDriveEnabled = false;
 
   private sampler: MatSensorSampler;
   private fixedDt = 1 / 120;
@@ -240,8 +245,94 @@ export class RapierPhysicsWorld {
     const robot = project.robots.find((r) => r.id === project.activeRobotId) || project.robots[0];
     this.activeRobotBuild = robot;
     this.spawnRobot(robot);
+    this.buildImportedChassis(project);
 
     this.ready = true;
+  }
+
+  /**
+   * Tinkercad / CAD chassis import: adds a generated collider (box or convex
+   * hull of the measured bounding volume) to the robot chassis so the imported
+   * shell actually collides with props in Rapier3D.
+   */
+  private buildImportedChassis(project: CompetitionProject): void {
+    const cfg = project.electronics?.chassis;
+    if (!cfg || !this.chassisBody || !this.world) return;
+    const scale = Math.max(0.2, Math.min(5, cfg.scalePct / 100));
+    const hx = Math.max(0.004, (cfg.dimensionsMm[0] * MM_TO_M * scale) / 2);
+    const hy = Math.max(0.004, (cfg.dimensionsMm[1] * MM_TO_M * scale) / 2);
+    const hz = Math.max(0.004, (cfg.dimensionsMm[2] * MM_TO_M * scale) / 2);
+
+    let desc: RAPIER.ColliderDesc;
+    if (cfg.collider === 'convex-hull') {
+      const points = new Float32Array([
+        -hx, 0, -hz, hx, 0, -hz, hx, 0, hz, -hx, 0, hz,
+        -hx, hy * 2, -hz, hx, hy * 2, -hz, hx, hy * 2, hz, -hx, hy * 2, hz,
+      ]);
+      desc = RAPIER.ColliderDesc.convexHull(points) ?? RAPIER.ColliderDesc.cuboid(hx, hy, hz);
+    } else {
+      desc = RAPIER.ColliderDesc.cuboid(hx, hy, hz);
+    }
+
+    this.world.createCollider(
+      desc
+        .setTranslation(cfg.offsetMm[0] * MM_TO_M, hy + cfg.offsetMm[1] * MM_TO_M, cfg.offsetMm[2] * MM_TO_M)
+        .setFriction(0.6)
+        .setRestitution(0.02)
+        .setMass(0.08)
+        .setCollisionGroups(CG_CHASSIS),
+      this.chassisBody
+    );
+  }
+
+  /**
+   * Instant, clean relocation of one mission prop / Tinkercad object.
+   * Zeroes linear + angular velocity and wakes the body so nudging the object
+   * with the arrow keys never explodes the simulation.
+   */
+  public repositionMissionModel(
+    id: string,
+    positionMm: [number, number, number],
+    rotationDeg: [number, number, number]
+  ): void {
+    const entry = this.missionBodies.get(id);
+    if (!entry || !this.ready || !this.world) return;
+
+    const [sx, sy, sz] = fieldMmToSceneMeters(
+      positionMm[0],
+      positionMm[1],
+      positionMm[2],
+      this.tableWidthMm,
+      this.tableDepthMm
+    );
+    const quat = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(
+        THREE.MathUtils.degToRad(rotationDeg[0]),
+        THREE.MathUtils.degToRad(rotationDeg[1]),
+        THREE.MathUtils.degToRad(rotationDeg[2]),
+        'XYZ'
+      )
+    );
+    const hy = Math.max(0.004, (entry.model.dimensionsMm[1] * entry.model.scale * MM_TO_M) / 2);
+
+    const targets: { body: RAPIER.RigidBody; y: number }[] = entry.movingBody
+      ? [
+          { body: entry.baseBody, y: sy + 0.01 },
+          { body: entry.movingBody, y: sy + Math.max(0.028, hy * 0.75) },
+        ]
+      : [{ body: entry.baseBody, y: sy }];
+
+    for (const { body, y } of targets) {
+      body.setTranslation({ x: sx, y, z: sz }, true);
+      body.setRotation({ x: quat.x, y: quat.y, z: quat.z, w: quat.w }, true);
+      if (body.isDynamic()) {
+        body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      }
+      body.wakeUp();
+    }
+
+    entry.model = { ...entry.model, positionMm, rotationDeg };
   }
 
   private buildTableColliders(project: CompetitionProject): void {
@@ -1128,7 +1219,7 @@ export class RapierPhysicsWorld {
       this.leftWheelJoint?.configureMotorVelocity(0, 8.0);
       this.rightWheelJoint?.configureMotorVelocity(0, 8.0);
       this.wasRunning = false;
-      if (!benchMode) {
+      if (!benchMode && !this.benchDriveEnabled) {
         for (const rt of this.attachmentRuntimes) rt.driving = false;
         return;
       }

@@ -1,3 +1,7 @@
+import type { ElectronicsConfig, HardwareMode } from '../electronics/hardwareTypes';
+
+export type { ElectronicsConfig, HardwareMode };
+
 export type AppWorkspaceMode = 'simulator' | 'mission-editor' | 'robot-builder';
 
 export type CameraViewMode = 'orbit' | 'top-down' | 'follow-robot' | 'first-person';
@@ -266,8 +270,14 @@ export interface ProjectAsset {
   name: string;
   format: 'glb' | 'gltf' | 'stl' | 'obj' | 'ldr' | 'io' | 'image';
   mimeType: string;
-  /** Base64 data URL so assets serialize seamlessly into IndexedDB & ZIP/JSON exports */
+  /**
+   * Optional inline payload. Uploaded 3D models are stored as raw binary
+   * `Blob`s in the asset store (`assetStore.ts`) instead, so this stays empty
+   * for them — geometry is never exploded into JSON or base64 in IndexedDB.
+   */
   dataUrl: string;
+  /** True when the bytes live in the binary asset store rather than `dataUrl`. */
+  blobStored?: boolean;
   sizeBytes: number;
 }
 
@@ -301,6 +311,10 @@ export interface CompetitionProject {
   runPresets?: RunPreset[];
   /** Version of the calibrated default prop layout baked into this project */
   layoutVersion?: number;
+  /** LEGO SPIKE competition rules vs. the DIY Arduino/ESP sandbox (default: lego) */
+  hardwareMode?: HardwareMode;
+  /** Tinkercad chassis, boards, motors, sensors and sketch for the DIY sandbox */
+  electronics?: ElectronicsConfig;
 }
 
 export type LegoColorName =

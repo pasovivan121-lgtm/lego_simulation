@@ -32,6 +32,9 @@ import {
   sceneMetersToFieldMm,
 } from './coordinates';
 import { AttachmentMesh } from './AttachmentMesh';
+import { ElectronicsScene } from './ElectronicsScene';
+import { ExportableGroup } from '../export/ExportableGroup';
+import { registerExportable, unregisterExportable } from '../export/sceneRegistry';
 import { LegoPartMesh } from './LegoPartMesh';
 import { MissionMeshItem } from './MissionMeshItem';
 import { getBirchPlywoodTexture } from './pbrTextures';
@@ -40,11 +43,57 @@ interface SceneContentProps {
   project: CompetitionProject;
 }
 
+/**
+ * Glowing mat-plane selection ring + live coordinate readout for the selected
+ * prop. Reads the world transform every frame so it tracks physics exactly.
+ */
+const PropSelectionRing: React.FC<{
+  active: boolean;
+  radiusM: number;
+  matOffsetY: number;
+  xMm: number;
+  zMm: number;
+  rotYDeg: number;
+}> = ({ active, radiusM, matOffsetY, xMm, zMm, rotYDeg }) => {
+  if (!active) return null;
+
+  return (
+    <group position={[0, matOffsetY, 0]}>
+      <mesh rotation={[-Math.PI * 0.5, 0, 0]} position={[0, 0.0018, 0]}>      
+        <ringGeometry args={[radiusM, radiusM + 0.007, 48]} />
+        <meshBasicMaterial
+          color="#38bdf8"
+          transparent
+          opacity={0.9}
+          side={THREE.DoubleSide}
+          depthWrite={false}
+        />
+      </mesh>
+      <mesh rotation={[-Math.PI * 0.5, 0, 0]} position={[0, 0.0016, 0]}>
+        <ringGeometry args={[radiusM + 0.011, radiusM + 0.0125, 48]} />
+        <meshBasicMaterial
+          color="#f59e0b"
+          transparent
+          opacity={0.55}
+          side={THREE.DoubleSide}
+          depthWrite={false}
+        />
+      </mesh>
+      <Html position={[0, 0.075, 0]} center distanceFactor={1.4}>
+        <div className="px-1.5 py-0.5 rounded bg-slate-950/90 border border-cyan-400/60 text-cyan-100 font-mono text-[10px] whitespace-nowrap shadow">
+          X {Math.round(xMm)} mm · Z {Math.round(zMm)} mm · Rot {Math.round(rotYDeg)}°
+        </div>
+      </Html>
+    </group>
+  );
+};
+
 const SceneContent: React.FC<SceneContentProps> = ({ project }) => {
   const { camera, gl } = useThree();
   const orbitRef = useRef<OrbitControlsImpl | null>(null);
 
   const workspaceMode = useProjectStore((s) => s.workspaceMode);
+  const hardwareMode = useProjectStore((s) => s.hardwareMode);
   const cameraMode = useProjectStore((s) => s.cameraMode);
   const simState = useProjectStore((s) => s.simState);
   const simSpeed = useProjectStore((s) => s.simSpeed);
@@ -83,6 +132,27 @@ const SceneContent: React.FC<SceneContentProps> = ({ project }) => {
   const missionGroupRefs = useRef<Record<string, THREE.Group | null>>({});
   const articulatedChildRefs = useRef<Record<string, THREE.Group | null>>({});
   const [selectedObject, setSelectedObject] = useState<THREE.Group | null>(null);
+
+  // Live exports: the Download Model menu exports the exact objects rendered
+  // here, never a rebuilt or re-compressed approximation.
+  useEffect(() => {
+    const robot = robotGroupRef.current;
+    if (!robot) return;
+    registerExportable('robot', robot);
+    return () => unregisterExportable('robot', robot);
+  }, []);
+
+  useEffect(() => {
+    const registered: [string, THREE.Object3D][] = [];
+    for (const mm of project.missionModels) {
+      const group = missionGroupRefs.current[mm.id];
+      if (!group) continue;
+      const key = `mission:${mm.id}`;
+      registerExportable(key, group);
+      registered.push([key, group]);
+    }
+    return () => registered.forEach(([key, group]) => unregisterExportable(key, group));
+  }, [project.missionModels]);
 
   const lastHudPushMs = useRef(0);
   const lastSampleRecordMs = useRef(0);
@@ -175,6 +245,17 @@ const SceneContent: React.FC<SceneContentProps> = ({ project }) => {
       robotPartsCount: activeRobot.parts.length,
       robotMass: activeRobot.specs.totalMassGrams,
       attachments: (project.attachments ?? []).map((a) => ({ ...a })),
+      // A newly imported Tinkercad chassis needs a fresh Rapier3D collider.
+      chassis: project.electronics?.chassis
+        ? {
+            id: project.electronics.chassis.assetId,
+            scale: project.electronics.chassis.scalePct,
+            offset: project.electronics.chassis.offsetMm,
+            rot: project.electronics.chassis.rotationDeg,
+            collider: project.electronics.chassis.collider,
+            dims: project.electronics.chassis.dimensionsMm,
+          }
+        : null,
       resetFieldNonce,
     });
   }, [project, activeRobot, resetFieldNonce]);
@@ -422,6 +503,21 @@ const SceneContent: React.FC<SceneContentProps> = ({ project }) => {
   const selectedModel: MissionModel | undefined = project.missionModels.find(
     (m) => m.id === selectedMissionModelId
   );
+
+  // Arrow-key nudges change the project state: mirror every change into the
+  // Rapier3D rigid body immediately (velocities zeroed, body woken).
+  const selectedPoseKey = selectedModel
+    ? `${selectedModel.positionMm.join(',')}|${selectedModel.rotationDeg.join(',')}`
+    : '';
+  useEffect(() => {
+    if (!selectedModel || !sharedPhysics.ready) return;
+    sharedPhysics.repositionMissionModel(
+      selectedModel.id,
+      selectedModel.positionMm,
+      selectedModel.rotationDeg
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPoseKey]);
 
   useEffect(() => {
     if (selectedMissionModelId) {
@@ -694,15 +790,22 @@ const SceneContent: React.FC<SceneContentProps> = ({ project }) => {
             <MissionMeshItem
               model={mm}
               asset={asset}
-              selected={mm.id === selectedMissionModelId && workspaceMode === 'mission-editor'}
+              selected={mm.id === selectedMissionModelId}
               onArticulatedGroupRef={(val) => {
                 articulatedChildRefs.current[mm.id] = val;
               }}
-              onSelect={() => {
-                if (workspaceMode === 'mission-editor') {
-                  selectMissionModel(mm.id);
-                }
-              }}
+              onSelect={() => selectMissionModel(mm.id)}
+            />
+            <PropSelectionRing
+              active={mm.id === selectedMissionModelId}
+              radiusM={Math.max(
+                0.032,
+                Math.max(mm.dimensionsMm[0], mm.dimensionsMm[2]) * mm.scale * MM_TO_M * 0.62
+              )}
+              matOffsetY={-mm.positionMm[1] * MM_TO_M + 0.001}
+              xMm={mm.positionMm[0]}
+              zMm={mm.positionMm[2]}
+              rotYDeg={mm.rotationDeg[1]}
             />
           </group>
         );
@@ -820,7 +923,9 @@ const SceneContent: React.FC<SceneContentProps> = ({ project }) => {
         }}
         onPointerMove={handleMatPointerMove}
       >
-        {activeRobot.parts.map((part) => {
+        {/* LEGO SPIKE robot assembly — hidden while the DIY workbench is active */}
+        {hardwareMode === 'lego'
+          ? activeRobot.parts.map((part) => {
           const px = part.positionMm[0] * MM_TO_M;
           const py = part.positionMm[1] * MM_TO_M;
           const pz = part.positionMm[2] * MM_TO_M;
@@ -867,19 +972,32 @@ const SceneContent: React.FC<SceneContentProps> = ({ project }) => {
               />
             </group>
           );
-        })}
+        })
+          : null}
 
-        {/* MODULAR ATTACHMENTS (passive plows + motorized forks, grippers, sweepers, hoppers) */}
-        {(project.attachments ?? [])
-          .filter((a) => a.enabled)
-          .map((att) => (
-            <AttachmentMesh
-              key={att.id}
-              cfg={att}
-              state={attachmentLive[att.id]}
-              asset={att.assetId ? project.assets[att.assetId] : undefined}
-            />
-          ))}
+        {/* DIY ELECTRONICS BENCH: imported chassis, microcontroller board, parts & wires */}
+        {hardwareMode === 'diy' && project.electronics ? (
+          <ElectronicsScene
+            config={project.electronics}
+            assets={project.assets}
+            axleTrackMm={activeRobot.specs.axleTrackMm}
+          />
+        ) : null}
+
+        {/* MODULAR ATTACHMENTS (LEGO-only accessories) */}
+        {hardwareMode === 'lego'
+          ? (project.attachments ?? [])
+              .filter((a) => a.enabled)
+              .map((att) => (
+                <ExportableGroup key={att.id} exportKey={`attachment:${att.id}`}>
+                  <AttachmentMesh
+                    cfg={att}
+                    state={attachmentLive[att.id]}
+                    asset={att.assetId ? project.assets[att.assetId] : undefined}
+                  />
+                </ExportableGroup>
+              ))
+          : null}
       </group>
     </>
   );

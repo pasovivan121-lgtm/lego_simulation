@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 import { defaultAttachments } from '../attachments/attachmentDefs';
+import type { ElectronicsConfig, HardwareMode } from '../electronics/hardwareTypes';
+import { createDefaultElectronics } from '../electronics/defaults';
+import { ELECTRONICS_TEMPLATES } from '../electronics/templates';
 import { computeRobotSpecs } from '../builder/partCatalog';
 import {
   buildOfficialRoboticsBgMissions,
@@ -50,6 +53,8 @@ interface SimulatorStoreState {
   projects: CompetitionProject[];
   activeProjectId: string;
   workspaceMode: AppWorkspaceMode;
+  /** LEGO SPIKE competition mode (strict) or DIY Arduino/ESP electronics sandbox. */
+  hardwareMode: HardwareMode;
   cameraMode: CameraViewMode;
   showProjectModal: boolean;
   showAiCopilot: boolean;
@@ -99,6 +104,15 @@ interface SimulatorStoreState {
 
   // UI & Camera Modes
   setWorkspaceMode: (mode: AppWorkspaceMode) => void;
+  setHardwareMode: (mode: HardwareMode) => void;
+  getElectronics: () => ElectronicsConfig;
+  updateElectronics: (patch: Partial<ElectronicsConfig>) => void;
+  addDiyComponent: (component: ElectronicsConfig['components'][number]) => void;
+  updateDiyComponent: (id: string, patch: Partial<ElectronicsConfig['components'][number]>) => void;
+  removeDiyComponent: (id: string) => void;
+  applyElectronicsTemplate: (templateId: string) => void;
+  /** Arrow-key nudge of the selected prop (Y stays locked to the mat plane). */
+  nudgeSelectedMissionModel: (deltaXMm: number, deltaZMm: number, deltaRotDeg: number) => void;
   setCameraMode: (mode: CameraViewMode) => void;
   setShowProjectModal: (show: boolean) => void;
   setShowAiCopilot: (show: boolean) => void;
@@ -190,6 +204,11 @@ const DEFAULT_TELEMETRY: TelemetrySnapshot = {
 const initialRfb = createRoboticsForBulgariaProject();
 const initialFll = createFllBioGlowProject();
 
+/** Rapid arrow-key nudges accumulate here and flush to IndexedDB once idle. */
+let nudgeSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+const roundMm = (value: number): number => Math.round(value * 10) / 10;
+
 /**
  * One-time upgrade for projects saved before the 1:1 scale + attachment release:
  * rebuild the calibrated RFB props, mount the default attachments and drop the
@@ -239,6 +258,7 @@ export const useProjectStore = create<SimulatorStoreState>((set, get) => {
     projects: [initialRfb, initialFll],
     activeProjectId: initialRfb.id,
     workspaceMode: 'simulator',
+    hardwareMode: initialRfb.hardwareMode ?? 'lego',
     cameraMode: 'orbit',
     showProjectModal: false,
     showAiCopilot: false,
@@ -285,6 +305,8 @@ export const useProjectStore = create<SimulatorStoreState>((set, get) => {
         set({
           projects: migrated,
           activeProjectId: validActive,
+          hardwareMode:
+            migrated.find((p) => p.id === validActive)?.hardwareMode ?? 'lego',
           hydrated: true,
         });
       } else {
@@ -295,6 +317,7 @@ export const useProjectStore = create<SimulatorStoreState>((set, get) => {
         set({
           projects: [p1, p2],
           activeProjectId: p1.id,
+          hardwareMode: p1.hardwareMode ?? 'lego',
           hydrated: true,
         });
       }
@@ -307,10 +330,12 @@ export const useProjectStore = create<SimulatorStoreState>((set, get) => {
 
     switchProject: (projectId) => {
       const { projects } = get();
-      if (!projects.some((p) => p.id === projectId)) return;
+      const target = projects.find((p) => p.id === projectId);
+      if (!target) return;
       void saveActiveProjectIdToDb(projectId);
       set((s) => ({
         activeProjectId: projectId,
+        hardwareMode: target.hardwareMode ?? 'lego',
         simState: 'stopped',
         selectedMissionModelId: null,
         selectedScoringZoneId: null,
@@ -423,6 +448,118 @@ export const useProjectStore = create<SimulatorStoreState>((set, get) => {
     },
 
     setWorkspaceMode: (workspaceMode) => set({ workspaceMode }),
+
+    setHardwareMode: (mode) => {
+      set({ hardwareMode: mode });
+      // Both builds are stored side by side in the project record, so a mode
+      // switch only flips a flag. The LEGO robot (p.robots) and the DIY
+      // Arduino/ESP build (p.electronics) are both written back untouched —
+      // the first visit to DIY persists its default build so it survives a
+      // round trip through LEGO mode and an IndexedDB reload.
+      mutateActiveProject((p) => {
+        if (mode === 'diy' && !p.electronics) {
+          return { ...p, hardwareMode: mode, electronics: createDefaultElectronics() };
+        }
+        return { ...p, hardwareMode: mode };
+      });
+    },
+
+    getElectronics: () => get().getActiveProject().electronics ?? createDefaultElectronics(),
+
+    updateElectronics: (patch) => {
+      const current = get().getActiveProject().electronics ?? createDefaultElectronics();
+      mutateActiveProject((p) => ({ ...p, electronics: { ...current, ...patch } }));
+    },
+
+    addDiyComponent: (component) => {
+      const current = get().getActiveProject().electronics ?? createDefaultElectronics();
+      mutateActiveProject((p) => ({
+        ...p,
+        electronics: { ...current, components: [...current.components, component] },
+      }));
+    },
+
+    updateDiyComponent: (id, patch) => {
+      const current = get().getActiveProject().electronics ?? createDefaultElectronics();
+      mutateActiveProject((p) => ({
+        ...p,
+        electronics: {
+          ...current,
+          components: current.components.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+        },
+      }));
+    },
+
+    removeDiyComponent: (id) => {
+      const current = get().getActiveProject().electronics ?? createDefaultElectronics();
+      mutateActiveProject((p) => ({
+        ...p,
+        electronics: {
+          ...current,
+          components: current.components.filter((c) => c.id !== id),
+        },
+      }));
+    },
+
+    applyElectronicsTemplate: (templateId) => {
+      const template = ELECTRONICS_TEMPLATES.find((t) => t.id === templateId);
+      if (!template) return;
+      const built = template.build();
+      const current = get().getActiveProject().electronics ?? createDefaultElectronics();
+      mutateActiveProject((p) => ({
+        ...p,
+        electronics: {
+          ...current,
+          boardId: built.boardId,
+          components: built.components,
+          language: built.language,
+          arduinoSketch: built.arduinoSketch,
+          micropythonSketch: built.micropythonSketch,
+        },
+      }));
+    },
+
+    nudgeSelectedMissionModel: (deltaXMm, deltaZMm, deltaRotDeg) => {
+      const { selectedMissionModelId, projects, activeProjectId } = get();
+      if (!selectedMissionModelId) return;
+      const project = projects.find((p) => p.id === activeProjectId);
+      if (!project) return;
+      const target = project.missionModels.find((m) => m.id === selectedMissionModelId);
+      if (!target || target.locked) return;
+
+      const x = Math.max(0, Math.min(project.table.widthMm, target.positionMm[0] + deltaXMm));
+      const z = Math.max(0, Math.min(project.table.depthMm, target.positionMm[2] + deltaZMm));
+      let rotY = (target.rotationDeg[1] + deltaRotDeg) % 360;
+      if (rotY > 180) rotY -= 360;
+      if (rotY <= -180) rotY += 360;
+
+      const nextProject = {
+        ...project,
+        updatedAt: Date.now(),
+        missionModels: project.missionModels.map((m) =>
+          m.id !== target.id
+            ? m
+            : {
+                ...m,
+                // Y is never touched: props stay exactly on the mat plane.
+                positionMm: [roundMm(x), m.positionMm[1], roundMm(z)] as [number, number, number],
+                rotationDeg: [m.rotationDeg[0], roundMm(rotY), m.rotationDeg[2]] as [
+                  number,
+                  number,
+                  number
+                ],
+              }
+        ),
+      };
+
+      set({ projects: projects.map((p) => (p.id === nextProject.id ? nextProject : p)) });
+
+      if (nudgeSaveTimer) clearTimeout(nudgeSaveTimer);
+      nudgeSaveTimer = setTimeout(() => {
+        nudgeSaveTimer = null;
+        void saveProjectToDb(get().getActiveProject());
+      }, 220);
+    },
     setCameraMode: (cameraMode) => set({ cameraMode }),
     setShowProjectModal: (showProjectModal) => set({ showProjectModal }),
     setShowAiCopilot: (showAiCopilot) => set({ showAiCopilot }),

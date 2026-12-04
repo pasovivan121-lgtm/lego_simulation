@@ -1,11 +1,38 @@
 import * as THREE from 'three';
 import JSZip from 'jszip';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { LDrawLoader } from 'three/examples/jsm/loaders/LDrawLoader.js';
 import { ProjectAsset } from '../projects/types';
+import { getAssetBytes, putAssetBlob } from '../projects/assetStore';
 import { MM_TO_M } from './coordinates';
+
+/**
+ * Draco is configured once against the locally bundled decoder in `/draco/`.
+ * Models stay compressed binary all the way into GPU buffers: the GLB ArrayBuffer
+ * is handed straight to GLTFLoader, never unpacked into JSON or text vertices.
+ */
+let dracoLoader: DRACOLoader | null = null;
+function getDracoLoader(): DRACOLoader {
+  if (!dracoLoader) {
+    dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('/draco/');
+  }
+  return dracoLoader;
+}
+
+/**
+ * Reads an asset's bytes straight from the binary Blob store, falling back to a
+ * legacy inline data URL for projects created before the blob pipeline.
+ */
+async function assetArrayBuffer(asset: ProjectAsset): Promise<ArrayBuffer> {
+  const stored = await getAssetBytes(asset.id);
+  if (stored) return stored;
+  if (asset.dataUrl) return dataUrlToArrayBuffer(asset.dataUrl);
+  throw new Error(`No binary payload stored for asset "${asset.name}"`);
+}
 
 function dataUrlToArrayBuffer(dataUrl: string): ArrayBuffer {
   const comma = dataUrl.indexOf(',');
@@ -171,7 +198,8 @@ export async function loadCustomAssetGroup(
 
   if (ext === 'glb' || ext === 'gltf') {
     const loader = new GLTFLoader();
-    const buf = dataUrlToArrayBuffer(asset.dataUrl);
+    loader.setDRACOLoader(getDracoLoader());
+    const buf = await assetArrayBuffer(asset);
     const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
       loader.parse(buf, '', (res) => resolve(res), (err) => reject(err));
     });
@@ -184,7 +212,8 @@ export async function loadCustomAssetGroup(
     group.add(gltf.scene);
   } else if (ext === 'stl') {
     const loader = new STLLoader();
-    const geo = loader.parse(dataUrlToArrayBuffer(asset.dataUrl));
+    // Binary STL: parsed straight from the ArrayBuffer, normals computed on demand.
+    const geo = loader.parse(await assetArrayBuffer(asset));
     geo.computeVertexNormals();
     const mesh = new THREE.Mesh(
       geo,
@@ -203,7 +232,7 @@ export async function loadCustomAssetGroup(
     group.add(mesh);
   } else if (ext === 'obj') {
     const loader = new OBJLoader();
-    const objGroup = loader.parse(dataUrlToText(asset.dataUrl));
+    const objGroup = loader.parse(new TextDecoder('utf-8').decode(await assetArrayBuffer(asset)));
     objGroup.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
         const m = child as THREE.Mesh;
@@ -222,11 +251,11 @@ export async function loadCustomAssetGroup(
     }
     group.add(objGroup);
   } else if (ext === 'ldr') {
-    const ldrText = dataUrlToText(asset.dataUrl);
+    const ldrText = new TextDecoder('utf-8').decode(await assetArrayBuffer(asset));
     group.add(parseLdrawTextToGroup(ldrText, tintColor));
   } else if (ext === 'io') {
     // BrickLink Studio `.io` files are ZIP archives containing `model.ldr` / `model2.ldr`
-    const zip = await JSZip.loadAsync(dataUrlToArrayBuffer(asset.dataUrl));
+    const zip = await JSZip.loadAsync(await assetArrayBuffer(asset));
     const ldrEntry =
       zip.file('model.ldr') ||
       zip.file('model2.ldr') ||
@@ -271,21 +300,22 @@ export async function readFileAsProjectAsset(file: File): Promise<{
   else if (lower.endsWith('.ldr') || lower.endsWith('.mpd')) format = 'ldr';
   else if (lower.endsWith('.io')) format = 'io';
 
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-
   const asset: ProjectAsset = {
     id: `asset-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     name: file.name,
     format,
     mimeType: file.type || 'application/octet-stream',
-    dataUrl,
+    // Geometry is stored as a raw binary Blob: nothing is base64-encoded into
+    // the project record or IndexedDB JSON.
+    dataUrl: '',
+    blobStored: true,
     sizeBytes: file.size,
   };
+  await putAssetBlob(asset.id, file, {
+    name: file.name,
+    format,
+    mimeType: asset.mimeType,
+  });
 
   let dimsMm: [number, number, number] = [80, 60, 80];
   try {

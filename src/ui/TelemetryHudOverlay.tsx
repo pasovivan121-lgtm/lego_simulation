@@ -38,13 +38,18 @@ export const TelemetryHudOverlay: React.FC = () => {
   const setWaypointClickMode = useProjectStore((s) => s.setWaypointClickMode);
   const updateTableConfig = useProjectStore((s) => s.updateTableConfig);
   const showGridOverlay = useProjectStore((s) => s.getActiveProject().table.showGridOverlay);
+  const hardwareMode = useProjectStore((s) => s.hardwareMode);
+
+  // LEGO SPIKE competition widgets (hub LED, motor ports, colour sensors, match
+  // timer and mission score) are meaningless for an Arduino/ESP bench.
+  const isLego = hardwareMode === 'lego';
 
   const [showScoreDetails, setShowScoreDetails] = useState(true);
 
-  const colorSensorEntries = Object.values(telemetry.colorSensors);
-  const activeMotors = ['A', 'B', 'C', 'D']
-    .map((p) => telemetry.motors[p])
-    .filter(Boolean);
+  const colorSensorEntries = isLego ? Object.values(telemetry.colorSensors) : [];
+  const activeMotors = isLego
+    ? ['A', 'B', 'C', 'D'].map((p) => telemetry.motors[p]).filter(Boolean)
+    : [];
 
   return (
     <>
@@ -109,7 +114,8 @@ export const TelemetryHudOverlay: React.FC = () => {
           </button>
         </div>
 
-        {/* TOP-RIGHT OVERLAY: Match Timer & Live Mission Scoreboard */}
+        {/* TOP-RIGHT OVERLAY: Match Timer & Live Mission Scoreboard (LEGO only) */}
+        {isLego ? (
         <div className="pointer-events-auto flex flex-col items-end gap-1.5">
           <div className="flex items-center gap-3 px-3.5 py-1.5 rounded-xl bg-ide-panel/95 backdrop-blur-md border border-ide-border shadow-xl">
             <div className="flex items-center gap-1.5" title="Competition Match Countdown Timer">
@@ -172,20 +178,23 @@ export const TelemetryHudOverlay: React.FC = () => {
             </div>
           ) : null}
         </div>
+        ) : null}
       </div>
 
       {/* BOTTOM OVERLAY: Live Robot Pose, IMU Gyro, Motors & Optical Color Sensors */}
       <div className="absolute bottom-3 left-3 right-3 z-20 flex flex-wrap items-end justify-between gap-2 pointer-events-none">
         {/* Pose + Motors */}
         <div className="pointer-events-auto flex flex-wrap items-center gap-2.5 px-3 py-1.5 rounded-xl bg-ide-panel/90 backdrop-blur-md border border-ide-border shadow-xl text-[11px] font-mono">
-          <div className="flex items-center gap-1.5" title="PrimeHub LED Status & Field Coordinates">
-            <span
-              className="w-2.5 h-2.5 rounded-full border border-white/40"
-              style={{
-                backgroundColor: telemetry.hubLightColor,
-                boxShadow: `0 0 8px ${telemetry.hubLightColor}`,
-              }}
-            />
+          <div className="flex items-center gap-1.5" title="Field Coordinates">
+            {isLego ? (
+              <span
+                className="w-2.5 h-2.5 rounded-full border border-white/40"
+                style={{
+                  backgroundColor: telemetry.hubLightColor,
+                  boxShadow: `0 0 8px ${telemetry.hubLightColor}`,
+                }}
+              />
+            ) : null}
             <span className="text-slate-400">X,Z:</span>
             <span className="text-slate-100 font-bold">
               ({telemetry.robotXMm}, {telemetry.robotZMm}) mm

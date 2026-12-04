@@ -27,7 +27,7 @@ export const supabaseConfigProblem: string | null = (() => {
     return `VITE_SUPABASE_URL is not a Supabase project URL (expected https://<project-ref>.supabase.co, got "${url}").`;
   }
   if (!anonKey!.startsWith('eyJ') && !anonKey!.startsWith('sb_publishable_')) {
-    return 'VITE_SUPABASE_ANON_KEY does not look like a Supabase anon/publishable key (expected a JWT starting with "eyJ").';
+    return 'VITE_SUPABASE_ANON_KEY does not look like a Supabase key (expected a legacy JWT starting with "eyJ" or a new publishable key starting with "sb_publishable_").';
   }
   return null;
 })();

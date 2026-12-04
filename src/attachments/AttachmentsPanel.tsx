@@ -17,6 +17,8 @@ import {
   createAttachment,
 } from './attachmentDefs';
 import { sharedPhysics } from '../physics/sharedWorld';
+import { DownloadModelMenu } from '../ui/DownloadModelMenu';
+import { slugifyModelName } from '../export/modelExporters';
 import {
   AttachmentConfig,
   AttachmentKind,
@@ -246,6 +248,14 @@ export const AttachmentsPanel: React.FC = () => {
                 ) : (
                   <span className="text-[9px] px-1 rounded bg-slate-600/40 text-slate-400">pas</span>
                 )}
+                <DownloadModelMenu
+                  targetKey={`attachment:${att.id}`}
+                  fileBase={`lego-attachment-${slugifyModelName(att.name, att.kind)}`}
+                  formats={['glb', 'stl']}
+                  compact
+                  label={`attachment ${att.name}`}
+                  title="Download this LEGO attachment uncompressed (.glb / .stl)"
+                />
                 <button
                   type="button"
                   onClick={(e) => {
