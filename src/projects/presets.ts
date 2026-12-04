@@ -1,8 +1,5 @@
 import { computeRobotSpecs } from '../builder/partCatalog';
-import {
-  generateCustomBlankMat,
-  generateFllBioGlowMat,
-} from './defaultMats';
+import { generateCustomBlankMat } from './defaultMats';
 import { defaultAttachments } from '../attachments/attachmentDefs';
 import {
   CompetitionProject,
@@ -14,6 +11,12 @@ import {
   ScoringZone,
 } from './types';
 import { matUVToFieldMm } from './matMapping';
+import {
+  buildFllBioglowMissionModels,
+  fllBioglowAssets,
+  FLL_BIOGLOW_LAYOUT_VERSION,
+  FLL_BIOGLOW_MAT_URL,
+} from './fllBioglowModels';
 
 export { buildOfficialRoboticsBgMissions } from './rfbMissions';
 import { buildOfficialRoboticsBgMissions, RFB_LAYOUT_VERSION } from './rfbMissions';
@@ -758,7 +761,9 @@ export function createFllBioGlowProject(customName?: string): CompetitionProject
       dualLaunchAreas: true,
       showGridOverlay: false,
       gridStepMm: 100,
-      matDataUrl: generateFllBioGlowMat(),
+      // Official printed BIOGLOW mat served from public/mats/fll-bioglow.png —
+      // upright and unmirrored (Red/Yellow launch bottom-left, BIOGLOW bottom-right).
+      matDataUrl: FLL_BIOGLOW_MAT_URL,
       matFitMode: 'stretch',
       matRotationDeg: 0,
       matMarginXMm: 0,
@@ -843,6 +848,9 @@ export function createFllBioGlowProject(customName?: string): CompetitionProject
         colliderType: 'trimesh',
         locked: true,
       },
+      // Permanently bundled BrickLink Studio `.io` mission models served from
+      // /models/fll-bioglow/ — loaded automatically, never uploaded by hand.
+      ...buildFllBioglowMissionModels(),
     ],
     scoringZones: [
       {
@@ -921,9 +929,10 @@ export function createFllBioGlowProject(customName?: string): CompetitionProject
     scripts,
     activeScriptId: scripts[0].id,
     waypoints: [],
-    assets: {},
+    assets: { ...fllBioglowAssets() },
     attachments: defaultAttachments(),
     runPresets: defaultRunPresets(),
+    layoutVersion: FLL_BIOGLOW_LAYOUT_VERSION,
   };
 }
 

@@ -143,5 +143,14 @@ export async function downloadOriginalAsset(
     downloadBlob(await response.blob(), filename);
     return filename;
   }
+  // Bundled models (FLL BIOGLOW `.io`) are served from `public/` untouched.
+  if (asset.builtinUrl) {
+    const response = await fetch(asset.builtinUrl);
+    if (!response.ok) {
+      throw new Error(`Bundled model ${asset.builtinUrl} failed to download (${response.status})`);
+    }
+    downloadBlob(await response.blob(), filename);
+    return filename;
+  }
   throw new Error('Original model bytes are not stored on this device');
 }

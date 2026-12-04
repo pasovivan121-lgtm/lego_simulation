@@ -31,6 +31,15 @@ async function assetArrayBuffer(asset: ProjectAsset): Promise<ArrayBuffer> {
   const stored = await getAssetBytes(asset.id);
   if (stored) return stored;
   if (asset.dataUrl) return dataUrlToArrayBuffer(asset.dataUrl);
+  // Models shipped in `public/` (the FLL BIOGLOW `.io` bundle) stream straight
+  // from the same origin — localhost and Vercel serve the identical files.
+  if (asset.builtinUrl) {
+    const response = await fetch(asset.builtinUrl);
+    if (!response.ok) {
+      throw new Error(`Bundled model ${asset.builtinUrl} failed to load (${response.status})`);
+    }
+    return response.arrayBuffer();
+  }
   throw new Error(`No binary payload stored for asset "${asset.name}"`);
 }
 

@@ -279,6 +279,12 @@ export interface ProjectAsset {
   /** True when the bytes live in the binary asset store rather than `dataUrl`. */
   blobStored?: boolean;
   sizeBytes: number;
+  /**
+   * Same-origin URL of a model shipped in `public/` (e.g. the FLL BIOGLOW
+   * `.io` bundle). Used when no blob is stored, so bundled models load on every
+   * visit without an upload.
+   */
+  builtinUrl?: string;
 }
 
 export interface WaypointNode {

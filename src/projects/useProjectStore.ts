@@ -13,6 +13,7 @@ import {
   defaultRunPresets,
 } from './presets';
 import { RFB_LAYOUT_VERSION } from './rfbMissions';
+import { FLL_BIOGLOW_LAYOUT_VERSION, mergeFllBioglowLayout } from './fllBioglowModels';
 import {
   deleteProjectFromDb,
   loadAllProjectsFromDb,
@@ -235,6 +236,15 @@ function migrateProject(project: CompetitionProject): CompetitionProject {
       scoringZones: buildRfbScoringZones(),
       layoutVersion: RFB_LAYOUT_VERSION,
     };
+  }
+
+  // FLL BIOGLOW: add the permanently bundled `.io` mission models to projects
+  // saved before the bundle existed. Props the team already moved are kept.
+  if (
+    upgraded.templateId === 'fll-bioglow' &&
+    (upgraded.layoutVersion ?? 0) < FLL_BIOGLOW_LAYOUT_VERSION
+  ) {
+    upgraded = mergeFllBioglowLayout(upgraded);
   }
 
   return upgraded;
