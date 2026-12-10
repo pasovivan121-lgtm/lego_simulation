@@ -1,4 +1,4 @@
-# BrickSim Studio V2 — Photorealistic 3D LEGO Robotics Simulator, CAD Builder & Pybricks IDE
+# Brickfliks — Universal 3D LEGO Robotics Builder, CAD & Pybricks IDE
 
 A studio-grade in-browser **3D LEGO SPIKE Prime / Technic Robotics Simulator**, **Pre-Built Official Competition Arena**, **8 mm Snapping CAD Robot Builder**, and **Zero-Hang Local Pybricks (Python 3)** IDE built with **React 18, TypeScript, Vite, Tailwind CSS, Three.js (`@react-three/fiber` + `@react-three/drei`), Rapier3D (`@dimforge/rapier3d-compat`), locally-bundled Monaco Editor, Pyodide Web Workers, Zustand + IndexedDB, and Gemini 4 (`@google/genai`)**.
 

@@ -109,7 +109,7 @@ export const AuthScreen: React.FC = () => {
             </div>
             <div>
               <div className="font-extrabold tracking-tight text-slate-100">
-                BrickSim <span className="text-amber-400">Studio</span>
+                Brickfliks <span className="text-amber-400">Builder</span>
               </div>
               <div className="text-[11px] text-slate-400">
                 Optional — your local projects stay on this PC

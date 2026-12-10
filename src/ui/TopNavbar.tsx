@@ -122,7 +122,7 @@ export const TopNavbar: React.FC = () => {
             B
           </div>
           <span className="font-extrabold tracking-tight text-slate-100 hidden xl:inline text-sm">
-            BrickSim <span className="text-amber-400">Studio</span>
+            Brickfliks <span className="text-amber-400">Builder</span>
           </span>
         </div>
 
